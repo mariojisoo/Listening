@@ -43,11 +43,12 @@ main{transition:none}main.wide{max-width:1000px}.cols{display:block}
 button.lnk{border:0;background:none;color:var(--soft);text-decoration:underline;padding:4px 6px;font-weight:500}
 button.play{width:64px;height:64px;border-radius:50%;font-size:1.5rem;padding:0;flex:none}
 .mid{align-items:center}.how{margin:8px 0;font-size:.95rem}.lyr{font-size:1.15rem}
+.ov{position:fixed;inset:0;z-index:50;background:var(--bg);overflow:auto;padding:24px 16px}.ovc{max-width:680px;margin:auto}.lyr2{font-size:1.6rem;line-height:1.7;margin:24px 0}
 </style>
 </head>
 <body>
 <main>
-<header><h1>Oído fino</h1><span>Entrenador de listening · versión 7</span></header>
+<header><h1>Oído fino</h1><span>Entrenador de listening · versión 8</span></header>
 <div id="app"></div>
 </main>
 <nav><button data-t="hoy">Inicio</button><button data-t="audios">Mis audios</button><button data-t="avance">Progreso</button><button data-t="lista">Ideas</button></nav>
@@ -62,7 +63,7 @@ const C={
  coa:{n:'Coalescencia',c:'#3d6b7a',lv:3,re:/\b\w*[td] (you|your|yet)\b/i,tip:'T o d + you suena ch o j: could you suena cudyu.',yg:['Could you help me','Not yet, I’m afraid','Did you see that']}};
 const ORD=['coa','red','hdb','con','link','drop','weak'],INT=[1,3,7,30],DAY=864e5;
 const $=s=>document.querySelector(s),app=$('#app'),sh=x=>[...x].sort(()=>Math.random()-.5),q=encodeURIComponent;
-let D={r:{},bad:[],errs:{},cur:null,s:[],exam:false,done:0};
+let D={r:{},rv:{},rt:{},bad:[],errs:{},cur:null,s:[],exam:false,done:0};
 try{D=Object.assign(D,JSON.parse(localStorage.getItem('oido2')||'{}'))}catch(e){}
 const save=()=>{try{localStorage.setItem('oido2',JSON.stringify(D))}catch(e){}};
 const pct=k=>{const r=(D.r[k]||[]).slice(-20);return r.length?Math.floor(100*r.reduce((s,x)=>s+x[0],0)/r.reduce((s,x)=>s+x[1],0)):null};
@@ -136,8 +137,8 @@ async function start(n,o={}){
 }
 async function resume(){D.cur.q=await preload(D.cur.q);show()}
 function record(c,hit,tot,miss){
- (D.r[c.k]=D.r[c.k]||[]).push([hit,tot]);D.s.push({k:c.k,hit,tot,miss});
  const e=D.errs[c.t],now=Date.now();
+ (e?(D.rv[c.k]=D.rv[c.k]||[]):(D.r[c.k]=D.r[c.k]||[])).push(e?[hit,tot,now]:[hit,tot]);D.s.push({k:c.k,hit,tot,miss});
  if(hit<tot)D.errs[c.t]={...c,box:1,due:now+INT[0]*DAY};
  else if(e&&now>=e.due){if(e.box>=4){delete D.errs[c.t];D.done=(D.done||0)+1}else{e.box++;e.due=now+INT[e.box-1]*DAY}}
  D.cur.n++;save();
@@ -167,15 +168,34 @@ function show(){
   const nw=norm(c.t);let hit,tot,h,miss=[],sp=[],extra=0,mi=[];
   if(gap){tot=keys.length;hit=0;h=keys.map((k,i)=>{const x=norm(k).join(),z=norm(typed[i]).join(),y=x===z||(x.length>=5&&lev(x,z)<=1);if(y)hit++;else{miss.push(x);mi.push(nw.indexOf(x))}return `<span class="w${y?'':' x'}">${i+1}. ${k.replace(/[.,?!]/g,'')}</span>`}).join('')}
   else{const g=grade(c.t,typed);({hit,tot,h,miss,sp,extra}=g);mi=g.idx}
-  record(c,hit,tot,miss);
+  const wasRev=!!D.errs[c.t];record(c,hit,tot,miss);
   const cl=[];[...new Set(mi)].filter(x=>x>=0).sort((a,b)=>a-b).forEach(x=>{const l=cl[cl.length-1];if(l&&x-l[1]<=1)l[1]=x;else cl.push([x,x])});
   const ex=cl.slice(0,3).map(([s,t])=>nw.slice(Math.max(0,s-1),Math.min(t+2,s+6)).join(' '));
   const yg=x=>`<a class="b" target="_blank" rel="noopener" href="https://youglish.com/pronounce/${q(x)}/english">${esc(x)}</a>`;
   const lyr=c.t.split(/\s+/).map(w=>miss.includes(norm(w).join(' '))?`<span class="w x">${esc(w)}</span>`:esc(w)).join(' ');
-  $('#out').innerHTML=`<div class="card"><div class="row" style="margin-top:0"><button class="go" id="next">Siguiente</button><button id="wt">Escuchar otra vez</button><button id="wl">Oír con la letra</button></div><div class="score">${Math.floor(100*hit/tot)||0}%</div><small>Verde: lo oíste. Amarillo: lo que te faltó.</small><p>${h}</p><div id="lyr" hidden></div>${gap?'':'<p class="soft">Escribiste: «'+esc(typed)+'»</p>'}${sp.length?'<small>Ortografía (contó como bien oído): '+sp.join(', ')+'</small><br>':''}${extra?'<small>Palabras de más: '+extra+' (no restan puntos).</small>':''}${c.pre&&hit/tot<.3&&!gap&&norm(String(typed)).filter(x=>norm(c.pre).includes(x)).length>=2?'<p><b>Parece que escribiste lo que se oye antes.</b> Lo que cuenta es lo que viene después de «…'+esc(c.pre)+'».</p>':''}${miss.length?`<details open><summary>Qué practicar con esto</summary><p>Te faltó: <b>${miss.join(', ')}</b>.</p>${gap?'':'<p class="soft">Causa probable: '+info.tip+'</p>'}<p class="soft"><b>YouGlish</b> es un sitio gratis que busca una frase en miles de videos y te deja oírla dicha por personas reales.</p>${info.yg?'<p><b>Frases de tus libros</b> (primero estas):</p><div class="row">'+info.yg.map(yg).join('')+'</div>':''}${ex.length?'<p><b>Las partes exactas que fallaste:</b></p><div class="row">'+ex.map(yg).join('')+'</div>':''}</details>`:'<p><b>Muy bien:</b> la oíste completa.</p>'}<details><summary>¿El texto no coincide con lo que oyes?</summary><p class="soft">A veces la transcripción tiene un error. Si es el caso, quita este ejercicio: no contará en tu avance y no volverá a salir.</p><button id="bad">Quitar este ejercicio</button></details></div>`;
+  $('#out').innerHTML=`<div class="card"><div class="row" style="margin-top:0"><button class="go" id="next">Siguiente</button><button id="wt">Escuchar otra vez</button><button id="wl">Repasar con la letra</button></div><div class="score">${Math.floor(100*hit/tot)||0}%</div><small>Verde: lo oíste. Amarillo: lo que te faltó.</small><p>${h}</p><div id="lyr" hidden></div>${gap?'':'<p class="soft">Escribiste: «'+esc(typed)+'»</p>'}${sp.length?'<small>Ortografía (contó como bien oído): '+sp.join(', ')+'</small><br>':''}${extra?'<small>Palabras de más: '+extra+' (no restan puntos).</small>':''}${c.pre&&hit/tot<.3&&!gap&&norm(String(typed)).filter(x=>norm(c.pre).includes(x)).length>=2?'<p><b>Parece que escribiste lo que se oye antes.</b> Lo que cuenta es lo que viene después de «…'+esc(c.pre)+'».</p>':''}${miss.length?`<details open><summary>Qué practicar con esto</summary><p>Te faltó: <b>${miss.join(', ')}</b>.</p>${gap?'':'<p class="soft">Causa probable: '+info.tip+'</p>'}<p class="soft"><b>YouGlish</b> es un sitio gratis que busca una frase en miles de videos y te deja oírla dicha por personas reales.</p>${info.yg?'<p><b>Frases de tus libros</b> (primero estas):</p><div class="row">'+info.yg.map(yg).join('')+'</div>':''}${ex.length?'<p><b>Las partes exactas que fallaste:</b></p><div class="row">'+ex.map(yg).join('')+'</div>':''}</details>`:'<p><b>Muy bien:</b> la oíste completa.</p>'}<details><summary>¿El texto no coincide con lo que oyes?</summary><p class="soft">A veces la transcripción tiene un error. Si es el caso, quita este ejercicio: no contará en tu avance y no volverá a salir.</p><button id="bad">Quitar este ejercicio</button></details></div>`;
   $('#wt').onclick=()=>{e.pause();playing=true;paint();e.play().then(ok=>{if(!ok){playing=false;paint()}})};
-  $('#wl').onclick=()=>{const l=$('#lyr');l.hidden=false;l.innerHTML=`<p class="lyr">${c.pre?'<span class="soft">…'+esc(c.pre)+'</span> ':''}${lyr}</p>`;$('#wt').click()};
-  $('#bad').onclick=()=>{if(D.r[c.k])D.r[c.k].pop();D.s.pop();delete D.errs[c.t];D.bad.push(c.t);save();$('#out').innerHTML='<div class="card"><p><b>Listo.</b> Quité este ejercicio: ya no cuenta en tu avance ni volverá a salir.</p><button class="go" id="n2">Siguiente</button></div>';$('#n2').onclick=show};
+  const focus=()=>{
+  const ov=document.createElement('div');ov.className='ov';let n=0;
+  const p1=Math.floor(100*hit/tot)||0,hdr=c.pre?'<span class="soft">…'+esc(c.pre)+'</span> ':'';
+  const step1=()=>{ov.innerHTML=`<div class="ovc"><div class="top"><b>Repasar esta frase</b><button class="lnk" id="vb">Volver</button></div><p class="lyr2" id="ovl">${hdr}${lyr}</p><div class="row mid"><button class="go play" id="ovp" aria-label="Escuchar">▶</button><small id="ovs"></small></div><div id="ovt"></div></div>`;
+   const say=()=>{$('#ovs').textContent=`Paso 1: escucha mirando la letra, 2 o 3 veces, y fíjate en lo amarillo. Llevas ${n}.`;if($('#ovtry'))$('#ovtry').disabled=n<1};
+   $('#ovt').innerHTML=gap?'<small class="soft">En los ejercicios de huecos solo se repasa con la letra.</small>':'<button id="ovtry" disabled>Probar sin la letra</button>';
+   const play=()=>{e.pause();playing=true;paint();e.play().then(ok=>{if(ok){n++;say()}else{playing=false;paint();$('#ovs').textContent='No se pudo reproducir. Toca ▶ otra vez.'}})};
+   $('#ovp').onclick=play;$('#vb').onclick=close;say();if($('#ovtry'))$('#ovtry').onclick=step2;play()};
+  const step2=()=>{$('#ovl').innerHTML='<span class="soft">La letra está oculta.</span>';$('#ovs').textContent='Paso 2: escucha sin la letra y escribe lo que oigas.';
+   $('#ovt').innerHTML='<textarea id="ovx" rows="2" placeholder="Escribe lo que oigas" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea><div class="row"><button class="go" id="ovc">Revisar</button></div><div id="ovr"></div>';
+   $('#ovp').onclick=()=>{e.pause();playing=true;paint();e.play().then(ok=>{if(!ok){playing=false;paint()}})};
+   $('#ovc').onclick=()=>{const t=$('#ovx').value;if(!t.trim())return;const g=grade(c.t,t),p2=Math.floor(100*g.hit/g.tot)||0;(D.rt[c.k]=D.rt[c.k]||[]).push([p1,p2]);save();
+    $('#ovl').innerHTML=hdr+lyr;$('#ovc').disabled=true;
+    $('#ovr').innerHTML=`<p><b>Primer intento: ${p1}%. Ahora: ${p2}%.</b></p><p class="soft">${p2>=90?'Ya la reconoces. Esto mide tu memoria de hace un momento; la prueba de verdad es mañana: te la vuelvo a preguntar y ahí se ve si se quedó.':'Todavía no. Escucha otra vez con la letra y vuelve a probar.'}</p><div class="row"><button id="ovagain">Repetir con la letra</button><button class="go" id="ovback">Volver</button></div>`;
+    $('#ovagain').onclick=()=>{n=0;step1()};$('#ovback').onclick=close}};
+  const close=()=>{e.pause();playing=false;paint();ov.remove()};
+  document.body.append(ov);step1();
+ };
+
+  $('#wl').onclick=focus;
+  $('#bad').onclick=()=>{const ar=wasRev?D.rv[c.k]:D.r[c.k];if(ar)ar.pop();D.s.pop();delete D.errs[c.t];D.bad.push(c.t);save();$('#out').innerHTML='<div class="card"><p><b>Listo.</b> Quité este ejercicio: ya no cuenta en tu avance ni volverá a salir.</p><button class="go" id="n2">Siguiente</button></div>';$('#n2').onclick=show};
   $('#next').onclick=show;$('#out').scrollIntoView({block:'nearest'});
  };
  paint();
@@ -274,7 +294,11 @@ function lista(){
 }
 function avance(){
  const ks=Object.keys(C).sort((a,b)=>C[a].lv-C[b].lv),bx=[1,2,3,4].map(b=>Object.values(D.errs).filter(e=>e.box===b).length);
- app.innerHTML='<div class="card"><h2>Avance por fenómeno</h2><small>Últimos 20 intentos. Meta provisional: 95%.</small>'+ks.map(k=>`<p><b>${C[k].n}</b> (nivel ${C[k].lv}) ${pct(k)==null?'sin medir':pct(k)+'%'}<progress max="100" value="${pct(k)||0}"></progress></p>`).join('')+`</div><div class="card"><h2>Banco de fallos</h2><p>Caja 1 (mañana): ${bx[0]}. Caja 2 (3 días): ${bx[1]}. Caja 3 (7 días): ${bx[2]}. Caja 4 (30 días): ${bx[3]}.<br>Dominados: ${D.done||0}.</p><small>Un fallo sube de caja solo si lo aciertas cuando ya toca repasarlo.</small></div>`;
+ const rows=ks.map(k=>{const r=D.r[k]||[],p=pct(k),days=new Set((D.rv[k]||[]).filter(x=>x[0]>=x[1]).map(x=>new Date(x[2]).toDateString())).size,
+  st=r.length>=10&&p>=90&&days>=3?'Dominado (provisional)':r.length>=5&&p>=75?'Avanzando':r.length?'En práctica':'Sin medir';
+  return `<tr><td>${C[k].n}<br><small>Nivel ${C[k].lv}</small></td><td>${r.length}</td><td>${p==null?'–':p+'%'}</td><td>${days}</td><td>${st}</td></tr>`}).join('');
+ const rt=Object.values(D.rt).flat(),av=i=>Math.floor(rt.reduce((s,x)=>s+x[i],0)/rt.length);
+ app.innerHTML=`<div class="card"><h2>Avance por fenómeno</h2><table><tr><th>Fenómeno</th><th>Frases nuevas</th><th>Acierto</th><th>Días con repaso acertado</th><th>Estado</th></tr>${rows}</table><p class="soft"><small>El acierto cuenta solo tu <b>primer intento</b> en frases nuevas (últimos 20). «Dominado» es un criterio provisional mío, porque tus libros no dan cifra: 10 o más frases nuevas con 90% o más, y repasos acertados en 3 días distintos.</small></p>${rt.length?`<p class="soft"><small>Repaso con la letra: en ${rt.length} frases pasaste de ${av(0)}% a ${av(1)}%. Eso mide memoria inmediata y no cuenta como dominio.</small></p>`:''}</div><div class="card"><h2>Banco de fallos</h2><p>Caja 1 (mañana): ${bx[0]}. Caja 2 (3 días): ${bx[1]}. Caja 3 (7 días): ${bx[2]}. Caja 4 (30 días): ${bx[3]}.<br>Dominados: ${D.done||0}.</p><small>Un fallo sube de caja solo si lo aciertas cuando ya toca repasarlo.</small></div>`;
 }
 const FMT=`<table><tr><th>Qué subes</th><th>¿Sirve?</th></tr>
 <tr><td>Audio: MP3, M4A, WAV, OGG, AAC</td><td>Sí</td></tr>
