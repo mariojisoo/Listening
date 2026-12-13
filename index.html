@@ -7,37 +7,43 @@
 <meta name="claude:search" content="Entrenador de listening en inglés: se sube un MP3, se transcribe en el propio equipo y se crean ejercicios de dictado y huecos con dos escuchas.">
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;800&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#f4f6f8;--card:#fff;--ink:#16202c;--soft:#5a6675;--main:#1f4e79;--ok:#bff3dc;--miss:#ffd84d;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media(prefers-color-scheme:dark){:root{--bg:#10161d;--card:#19222c;--ink:#e8edf2;--soft:#a3afbd;--main:#3d7ab0;--ok:#12634a;--miss:#806500;color-scheme:dark}}
+:root{--bg:#f5f6f8;--card:#fff;--ink:#141a22;--soft:#5d6775;--main:#1f4e79;--line:#dde2e9;--on:#fff;--ok:#d6efe3;--miss:#fbe5a0;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root{--bg:#0f141a;--card:#171e27;--ink:#e9eef4;--soft:#9aa6b4;--main:#5b9bd5;--line:#27313d;--on:#0b1118;--ok:#1b5a43;--miss:#6e5a10;color-scheme:dark}}
 *{box-sizing:inherit}
-body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.5 'Plus Jakarta Sans',system-ui,sans-serif}
-main{max-width:640px;margin:auto;padding:16px 16px 150px}
-header{background:#16324f;color:#fff;border-radius:12px;padding:22px}
-h1{margin:0;font-size:2rem;font-weight:800}
-nav{position:fixed;left:0;right:0;bottom:0;display:flex;flex-wrap:wrap;justify-content:center;gap:4px;background:var(--card);padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px));box-shadow:0 -6px 24px #0002}
-button,a.b,.file{font-family:inherit;font-size:.95rem;font-weight:800;border:0;border-radius:8px;padding:12px 16px;background:color-mix(in srgb,var(--main) 14%,transparent);color:var(--ink);cursor:pointer;text-decoration:none;display:inline-block}
-.go,nav [aria-current]{background:var(--main);color:#fff}
-button:disabled{opacity:.35}
-.card{background:var(--card);border-radius:12px;padding:20px;margin:14px 0;box-shadow:0 8px 28px #0b1a2a14}
-.big{width:112px;height:112px;border-radius:50%;font-size:2.4rem;display:block;margin:8px auto;box-shadow:0 0 0 12px color-mix(in srgb,var(--main) 18%,transparent)}
-.row{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0;justify-content:center}
-.chip{display:inline-block;border-radius:99px;padding:4px 12px;color:#fff;font-weight:800;font-size:.85rem}
-textarea,input[type=text]{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:2px solid transparent;border-radius:16px;padding:12px}
-input.g{width:7.5em;padding:2px 8px;margin:3px}
-.w{display:inline-block;padding:2px 8px;margin:3px;border-radius:8px;background:var(--ok)}
-.w.x{background:var(--miss);font-weight:800}
-.score{font-size:3rem;font-weight:800;text-align:center}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.55 Inter,system-ui,-apple-system,'Segoe UI',sans-serif}
+main{max-width:680px;margin:auto;padding:20px 16px 110px}
+header{display:flex;align-items:baseline;gap:10px;padding:4px 2px 14px;border-bottom:1px solid var(--line)}
+h1{margin:0;font-size:1.25rem;font-weight:700}header span{color:var(--soft);font-size:.9rem}
+h2{font-size:1.25rem;margin:.1em 0 .5em}h3{font-size:1rem;margin:1.2em 0 .3em}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;gap:4px;background:var(--card);border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px))}
+nav button{flex:1;max-width:170px;background:none;border:0;color:var(--soft);padding:10px 4px}
+nav button[aria-current]{color:var(--main);background:color-mix(in srgb,var(--main) 12%,transparent)}
+button,a.b{font:inherit;font-weight:600;font-size:.95rem;border:1px solid var(--line);border-radius:8px;padding:10px 16px;background:var(--card);color:var(--ink);cursor:pointer;text-decoration:none;display:inline-block}
+button.go{background:var(--main);border-color:var(--main);color:var(--on)}
+button:disabled{opacity:.4;cursor:default}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px;margin:14px 0}
+.big{width:96px;height:96px;border-radius:50%;font-size:2rem;display:block;margin:10px auto}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.opt{display:block;width:100%;text-align:left;margin:8px 0;padding:14px 16px}.opt small{display:block;font-weight:400;opacity:.85;color:inherit}
+.step{display:flex;gap:12px;margin:14px 0}.step i{flex:none;width:28px;height:28px;border-radius:50%;background:var(--main);color:var(--on);display:grid;place-items:center;font-style:normal;font-weight:700;font-size:.9rem}
+.chip{display:inline-block;border-radius:6px;padding:2px 10px;color:#fff;font-weight:600;font-size:.82rem}
+table{width:100%;border-collapse:collapse;font-size:.9rem}td,th{border-bottom:1px solid var(--line);padding:8px 6px;text-align:left;vertical-align:top}
+textarea,input[type=text],select{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px}
+select{width:auto}input.g{width:7.5em;padding:2px 8px;margin:3px}
+.w{display:inline-block;padding:1px 8px;margin:3px;border-radius:6px;background:var(--ok)}
+.w.x{background:var(--miss);font-weight:700}
+.score{font-size:2.6rem;font-weight:700}
 progress{width:100%;accent-color:var(--main)}
-li{margin:8px 0}li a{color:var(--ink)}
-small{color:var(--soft)}
+li{margin:8px 0}li a{color:var(--main)}
+small,.soft{color:var(--soft)}details{margin-top:12px}summary{cursor:pointer;font-weight:600}
 </style>
 </head>
 <body>
 <main>
-<header><h1>Oído fino</h1>Practica en bloques cortos lo que se te escapa.</header>
+<header><h1>Oído fino</h1><span>Entrenador de listening</span></header>
 <div id="app"></div>
 </main>
-<nav><button data-t="hoy">Hoy</button><button data-t="audios">Audios</button><button data-t="avance">Avance</button><button data-t="lista">Qué escuchar</button></nav>
+<nav><button data-t="hoy">Inicio</button><button data-t="audios">Mis audios</button><button data-t="avance">Progreso</button><button data-t="lista">Ideas</button></nav>
 <script>
 const C={
  weak:{n:'Formas débiles',c:'#4a5d73',lv:1,re:/\b(to|for|of|was|were|have|and|from|at|that)\b/i,tip:'Palabras como for, of, to y can se reducen a un sonido corto (schwa).',yg:['What are you looking for','Most of all, it depends','Fish and chips for lunch']},
@@ -106,14 +112,14 @@ async function build(n,o){
  if(o.lib)libs=libs.filter(l=>l.id===o.lib);
  let pool=[];libs.forEach(l=>{pool.push(...cutsFrom(l.segs,l.id,Math.ceil(n/libs.length)+3));const g=gapFrom(l.segs,l.id);if(g)pool.push(g)});
  pool=sh(pool.filter(c=>!D.errs[c.t]));
- if(!o.lib&&pool.length<n-due.length)pool.push(...sh(S).filter(t=>!D.errs[t]&&!D.bad.includes(t)).map(t=>({t,k:cat(t),src:'tts'})));
+ if(o.tts)pool.push(...sh(S).filter(t=>!D.errs[t]&&!D.bad.includes(t)).map(t=>({t,k:cat(t),src:'tts'})));
  return sh([...due,...pool.slice(0,n-due.length)]);
 }
 let stop=()=>{};
 async function start(n,o={}){
  app.innerHTML='<div class="card">Preparando ejercicios…</div>';
  const qq=await preload(await build(n,o));
- if(!qq.length){app.innerHTML='<div class="card"><p>Todavía no hay ejercicios. Guarda un audio en la pestaña Audios.</p></div>';return}
+ if(!qq.length){app.innerHTML='<div class="card"><p>Todavía no hay ejercicios. Agrega un audio en «Mis audios».</p></div>';return}
  D.cur={q:qq,n:0};D.s=[];save();show();
 }
 async function resume(){D.cur.q=await preload(D.cur.q);show()}
@@ -194,14 +200,36 @@ async function whisper(f,st){
 const db=()=>new Promise((ok,no)=>{const r=indexedDB.open('oidofino',1);r.onupgradeneeded=()=>r.result.createObjectStore('a',{keyPath:'id'});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
 const tx=async(mode,fn)=>{const d=await db();return new Promise((ok,no)=>{const t=d.transaction('a',mode),r=fn(t.objectStore('a'));t.oncomplete=()=>ok(r.result);t.onerror=t.onabort=()=>no(t.error)})};
 const ACC='accept="audio/*,video/*,.mp3,.m4a,.mp4,.wav,.mov,.webm,.ogg,.aac"';
+
+const lyricLines=x=>x.split(/\r?\n/).map(l=>l.replace(/\[[^\]]*\]/g,'').trim()).filter(l=>/[a-z]/i.test(l));
+const mkSegs=(T,L)=>T.map((a,k)=>({a,b:Math.min(T[k+1]??a+6,a+8),t:L[k]}));
+function sync(f,L){
+ const a=new Audio(URL.createObjectURL(f)),T=[];let on=false;
+ app.innerHTML='<div class="card"><h2>Sincronizar letra</h2><p>Dale a Empezar. Cada vez que <b>empiece</b> la línea que ves, toca el botón grande. Es una sola vez por audio.</p><div class="row"><button class="go" id="pl">Empezar</button><button id="pz">Pausa</button></div><p id="ln" style="font-size:1.3rem"></p><small id="nx"></small><button class="go big" id="tap" disabled>Ya</button><div class="row"><button id="und">Deshacer</button></div><p id="sm" aria-live="polite"></p></div>';
+ const paint=()=>{$('#ln').textContent=T.length<L.length?L[T.length]:'Listo';$('#nx').textContent=T.length+1<L.length?'Sigue: '+L[T.length+1]:'';$('#tap').disabled=!on||T.length>=L.length;$('#und').disabled=!T.length};
+ $('#pl').onclick=()=>{a.currentTime=0;a.play();on=true;paint()};
+ $('#pz').onclick=()=>{a.paused?a.play():a.pause()};
+ $('#und').onclick=()=>{T.pop();paint()};
+ $('#tap').onclick=async()=>{T.push(a.currentTime);paint();
+  if(T.length===L.length){a.pause();stop=()=>{};
+   try{await tx('readwrite',s=>s.put({id:Date.now(),name:f.name,blob:f,segs:mkSegs(T,L),own:true}));audios()}catch(e){$('#sm').textContent='No se pudo guardar: '+e}}};
+ stop=()=>a.pause();paint();
+}
 async function audios(){
- app.innerHTML=`<div class="card"><h2>Guardar audio</h2><p>Paso 1: audio o video. Paso 2: letra (opcional). Paso 3: guardar.</p><input type="file" id="bf" ${ACC}><p>Transcribir los primeros <select id="len"><option value="3">3 min (rápido)</option><option value="6">6 min</option><option value="10">10 min (lento)</option></select></p><p><textarea id="bt" rows="4" placeholder="Pega aquí la letra o transcripción (con o sin tiempos)"></textarea></p><button class="go" id="bs">Guardar</button><p id="bm" aria-live="polite"></p></div><div id="bl"></div>`;
+ app.innerHTML=`<div class="card"><h2>Agregar un audio</h2>
+ <div class="step"><i>1</i><div><b>Elige el archivo</b><br><input type="file" id="bf" ${ACC}></div></div>
+ <div class="step"><i>2</i><div style="flex:1"><b>Pega su transcripción</b> <span class="soft">(recomendado)</span><br><span class="soft">Con tiempos se guarda al instante. En YouTube: abre el video, toca «Más» y «Mostrar transcripción», y copia el texto.</span><textarea id="bt" rows="4" placeholder="Ejemplo: 0:12 Hello everyone, welcome back"></textarea></div></div>
+ <div class="step"><i>3</i><div><b>Guarda</b><br><span class="soft">Sin transcripción, el programa transcribe solo los primeros <select id="len"><option value="3">3 min (rápido)</option><option value="6">6 min</option><option value="10">10 min (lento)</option></select></span></div></div>
+ <div class="row"><button class="go" id="bs">Guardar audio</button></div><p id="bm" aria-live="polite"></p>
+ <details><summary>Avanzado: sincronizar una letra a mano</summary><p class="soft">Úsalo solo si tienes la letra sin tiempos y el programa no logra transcribir la canción. Toma lo que dura la canción.</p><button id="sy">Sincronizar letra a mano</button></details></div>
+ <div class="card"><h3>Qué puedes subir</h3>${FMT}</div><h3>Tus audios</h3><div id="bl"></div>`;
  const st=m=>{const e=$('#bm');if(e)e.textContent=m};
  $('#bs').onclick=async ev=>{const f=$('#bf').files[0],x=$('#bt').value.trim();if(!f){st('Falta elegir el audio.');return}ev.target.disabled=true;
   try{let segs=parseTimed(x);if(!segs.length){segs=await whisper(f,st);if(x)segs=align(segs,x)}
-   if(segs.length<5)throw'No encontré frases claras. Revisa que la letra sea de este audio.';
+   if(segs.length<5)throw'La transcripción automática no logró entender este audio (pasa mucho con música). Con la letra pegada usa «Sincronizar letra a mano», o prueba con un audio hablado.';
    await tx('readwrite',s=>s.put({id:Date.now(),name:f.name,blob:f,segs,own:!!x}));if($('#bs'))audios()}
   catch(e){st('No se guardó: '+e);ev.target.disabled=false}};
+ $('#sy').onclick=()=>{const f=$('#bf').files[0],L=lyricLines($('#bt').value);if(!f||L.length<5){st('Elige el audio y pega la letra (al menos 5 líneas).');return}sync(f,L)};
  try{const all=await tx('readonly',s=>s.getAll()),box=$('#bl');if(!box)return;
   all.forEach(it=>{const d=document.createElement('div');d.className='card';d.innerHTML='<b></b><br><small></small><div class="row"><button class="go">Practicar este audio</button><button>Unir columnas</button><button>Borrar</button></div>';d.querySelector('b').textContent=it.name;d.querySelector('small').textContent=it.own?'Con tu texto':'Transcripción automática';
    const [p,m,del]=d.querySelectorAll('button');p.onclick=()=>start(8,{lib:it.id});m.onclick=()=>match(it.segs,new Audio(URL.createObjectURL(it.blob)));
@@ -224,16 +252,40 @@ const SONGS=`What Do You Mean - Justin Bieber|Shake It Off - Taylor Swift|Want t
 const VIDS=`TED Tim Urban procrastinator|TED Simon Sinek start with why|TED Ken Robinson schools creativity|TED Julian Treasure speak so people listen|TED Brene Brown vulnerability|TED Amy Cuddy body language|TED Angela Duckworth grit|TED Matt Cutts 30 days|TEDx Josh Kaufman first 20 hours|TEDx Mel Robbins stop screwing yourself over|Hot Ones Gordon Ramsay|Hot Ones Billie Eilish|Hot Ones Shaq|Hot Ones Jennifer Lawrence|Hot Ones Paul Rudd|Vogue 73 Questions Taylor Swift|Vogue 73 Questions Emma Stone|Vogue 73 Questions Margot Robbie|Carpool Karaoke Adele|Carpool Karaoke Bruno Mars|Carpool Karaoke Michelle Obama|Carpool Karaoke Ed Sheeran|WIRED Autocomplete Interview Tom Holland|Ariana Grande Wheel of Musical Impressions Fallon|Steve Jobs Stanford commencement speech`;
 function lista(){
  const ol=s=>'<ol>'+s.split('|').map(x=>`<li><a target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=${q(x)}">${x}</a></li>`).join('')+'</ol>';
- app.innerHTML=`<div class="card"><h2>Qué escuchar</h2><p>Para practicar con audio real: conversación (videos 11 a 22) y charlas (1 a 10). Las canciones sirven para variar.</p><h3>25 videos</h3>${ol(VIDS)}<h3>25 canciones</h3>${ol(SONGS)}</div>`;
+ app.innerHTML=`<div class="card"><h2>Ideas de qué escuchar</h2><p>Busca estos en YouTube, descarga el audio de forma legal y súbelo en «Mis audios». Conversación: videos 11 a 22. Charlas: 1 a 10. Las canciones sirven para variar.</p><h3>25 videos</h3>${ol(VIDS)}<h3>25 canciones</h3>${ol(SONGS)}</div>`;
 }
 function avance(){
  const ks=Object.keys(C).sort((a,b)=>C[a].lv-C[b].lv),bx=[1,2,3,4].map(b=>Object.values(D.errs).filter(e=>e.box===b).length);
  app.innerHTML='<div class="card"><h2>Avance por fenómeno</h2><small>Últimos 20 intentos. Meta provisional: 95%.</small>'+ks.map(k=>`<p><b>${C[k].n}</b> (nivel ${C[k].lv}) ${pct(k)==null?'sin medir':pct(k)+'%'}<progress max="100" value="${pct(k)||0}"></progress></p>`).join('')+`</div><div class="card"><h2>Banco de fallos</h2><p>Caja 1 (mañana): ${bx[0]}. Caja 2 (3 días): ${bx[1]}. Caja 3 (7 días): ${bx[2]}. Caja 4 (30 días): ${bx[3]}.<br>Dominados: ${D.done||0}.</p><small>Un fallo sube de caja solo si lo aciertas cuando ya toca repasarlo.</small></div>`;
 }
+const FMT=`<table><tr><th>Qué subes</th><th>¿Sirve?</th></tr>
+<tr><td>Audio: MP3, M4A, WAV, OGG, AAC</td><td>Sí</td></tr>
+<tr><td>Video: MP4, MOV, WEBM</td><td>Sí, usa solo el sonido</td></tr>
+<tr><td>Link de YouTube o Spotify</td><td>No: el programa no puede descargarlo</td></tr>
+<tr><td>Descargas protegidas de Spotify o YouTube Premium</td><td>No</td></tr>
+<tr><td>Transcripción pegada <b>con tiempos</b> (YouTube, SRT, VTT, LRC)</td><td>Sí, es lo más rápido</td></tr>
+<tr><td>Transcripción <b>sin tiempos</b></td><td>Solo si el programa logra transcribir el audio; con música suele fallar</td></tr></table>`;
 async function hoy(){
+ let n=0;try{n=await tx('readonly',s=>s.count())}catch(e){}
  const all=Object.keys(D.errs).length,due=Object.values(D.errs).filter(e=>e.due<=Date.now()).length,cur=D.cur&&D.cur.n<D.cur.q.length;
  const w=Object.keys(C).filter(k=>pct(k)!=null).sort((a,b)=>pct(a)-pct(b))[0];
- app.innerHTML=`<div class="card"><h2>Hoy</h2><p>Fallos por repasar hoy: <b>${due}</b> (en tu banco: ${all}).${w?'<br>Lo que más te cuesta: <b>'+C[w].n+'</b> ('+pct(w)+'%).':''}</p><div class="row">${cur?'<button class="go" id="cont">Continuar donde me quedé</button>':''}</div><div class="row"><button class="go" id="s5">Corta · 5 min</button><button class="go" id="s30">Media · 30 min</button><button class="go" id="s60">Larga · 60 min</button></div>${all?'<div class="row"><button id="rep">Repetir mis fallos</button></div>':''}<p><label><input type="checkbox" id="ex" ${D.exam?'checked':''}> Modo examen: solo 2 escuchas</label></p><small>Sin examen puedes escuchar hasta 5 veces cada frase, y el texto aparece al final. Puedes parar cuando quieras con «Terminar ahora».</small></div>`;
+ if(!n&&!all&&!cur){
+  app.innerHTML=`<div class="card"><h2>Entrena tu oído en inglés</h2><p>Sube un audio y el programa lo corta en frases cortas. Tú escribes lo que oyes y te muestra qué se te escapó y por qué.</p>
+  <div class="step"><i>1</i><div><b>Agrega un audio</b><br><span class="soft">Un MP3 o video que ya tengas descargado. Si tienes su transcripción, pégala.</span></div></div>
+  <div class="step"><i>2</i><div><b>Practica 5 minutos</b><br><span class="soft">Escuchas, escribes y ves en amarillo lo que falló.</span></div></div>
+  <div class="step"><i>3</i><div><b>Mira tu resumen</b><br><span class="soft">Qué fenómenos te cuestan y qué buscar para mejorarlos.</span></div></div>
+  <button class="go" id="first">Agregar mi primer audio</button></div>
+  <div class="card"><h3>Qué puedes subir</h3>${FMT}</div>
+  <p class="soft"><a href="#" id="demo">Probar con voz artificial</a> (solo demostración; suena menos natural).</p>`;
+  $('#first').onclick=()=>go('audios');$('#demo').onclick=e=>{e.preventDefault();start(5,{tts:1})};return}
+ app.innerHTML=`<div class="card"><h2>Practicar</h2><p class="soft">Elige cuánto tiempo tienes. Escuchas una frase, escribes lo que oyes y ves qué falló.</p>
+ ${cur?'<button class="go opt" id="cont">Continuar donde me quedé<small>Tu sesión anterior sigue guardada</small></button>':''}
+ <button class="go opt" id="s5">Corta: 5 minutos<small>5 ejercicios</small></button>
+ <button class="go opt" id="s30">Media: 30 minutos<small>25 ejercicios</small></button>
+ <button class="go opt" id="s60">Larga: 1 hora<small>50 ejercicios, con descansos entre uno y otro</small></button>
+ ${all?`<button class="opt" id="rep">Repetir mis fallos<small>${all} en tu banco, ${due} les toca repaso hoy</small></button>`:''}</div>
+ ${w?`<div class="card"><b>Lo que más te cuesta ahora:</b> ${C[w].n} (${pct(w)}%)</div>`:''}
+ <div class="card"><label><input type="checkbox" id="ex" ${D.exam?'checked':''}> Modo examen: solo 2 escuchas</label><details><summary>Cómo funciona</summary><p class="soft">Sin modo examen puedes escuchar cada frase hasta 5 veces. El texto aparece al final, y ahí puedes volver a escuchar con el texto. Puedes parar cuando quieras con «Terminar ahora» y ver tu resumen. Los fallos vuelven a salir a 1, 3, 7 y 30 días.</p></details></div>`;
  if(cur)$('#cont').onclick=resume;$('#s5').onclick=()=>start(5);$('#s30').onclick=()=>start(25);$('#s60').onclick=()=>start(50);
  if(all)$('#rep').onclick=()=>start(10,{errsOnly:1});$('#ex').onchange=e=>{D.exam=e.target.checked;save()};
 }
