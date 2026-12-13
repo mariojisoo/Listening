@@ -34,121 +34,145 @@ small{color:var(--soft)}
 </head>
 <body>
 <main>
-<header><h1>Oído fino</h1>Sube un audio y practica lo que se te escapa.</header>
+<header><h1>Oído fino</h1>Practica en bloques cortos lo que se te escapa.</header>
 <div id="app"></div>
 </main>
-<nav><button data-t="subir">Mi audio</button><button data-t="biblio">Guardados</button><button data-t="frases">Sin archivo</button><button data-t="lista">Qué escuchar</button><button data-t="avance">Avance</button></nav>
+<nav><button data-t="hoy">Hoy</button><button data-t="audios">Audios</button><button data-t="avance">Avance</button><button data-t="lista">Qué escuchar</button></nav>
 <script>
-const C={red:['Reducciones','#7a4a5e',/\b(gonna|wanna|gotta|going to|want to|got to|have to|kind of)\b/i,'Suele sonar gonna, wanna, gotta.'],
-link:['Linking','#1f4e79',/\b\w+[bdfgklmnptvz] (it|up|out|off|on|in|of|at|an|a)\b/i,'La consonante final se pega a la vocal siguiente.'],
-drop:['T y D que desaparecen','#8a5a2b',/\w(st|nd|ld|xt|ed) [bcdfgmnpstw]\w*/i,'La t o d entre consonantes suele casi no oírse.'],
-neg:['Can y negaciones','#2f6b5e',/\b(can|can't|couldn't|won't|didn't)\b/i,'Fíjate en la vocal y el acento, no solo en la t.'],
-weak:['Formas débiles','#4a5d73',/\b(to|for|of|was|were|have|and|from)\b/i,'Las palabras gramaticales suelen reducirse a un sonido corto.']};
-const $=s=>document.querySelector(s),app=$('#app');
-let D={r:{},bad:[]};try{D=Object.assign(D,JSON.parse(localStorage.getItem('oido')||'{}'))}catch(e){}
-const save=()=>{try{localStorage.setItem('oido',JSON.stringify(D))}catch(e){}};
+const C={
+ weak:{n:'Formas débiles',c:'#4a5d73',lv:1,re:/\b(to|for|of|was|were|have|and|from|at|that)\b/i,tip:'Palabras como for, of, to y can se reducen a un sonido corto (schwa).',yg:['What are you looking for','Most of all, it depends','Fish and chips for lunch']},
+ drop:{n:'Elisión de t y d',c:'#8a5a2b',lv:1,re:/\w(st|nd|ld|xt|ed) [bcdfgmnpstw]\w*/i,tip:'La t o d entre consonantes casi no se oye, y con ella la marca de pasado -ed.',yg:['Next spring we might go','He walked past the building','It doesn’t matter at all']},
+ link:{n:'Linking',c:'#1f4e79',lv:2,re:/\b\w+[bdfgklmnptvz] (it|up|out|off|on|in|of|at|an|a)\b/i,tip:'La consonante final se pega a la vocal siguiente: went in suena when tin.',yg:['They all went in together','Here are the results','It was a media event']},
+ con:{n:'Contracciones',c:'#2f6b5e',lv:2,re:/\w'(d|s|ll|ve|re|m)\b|n't\b/i,tip:'I’d puede ser would o had; he’s puede ser is o has. Fíjate en la gramática completa.',yg:['I’d have thought so','She’s been waiting a while','It doesn’t really matter']},
+ hdb:{n:'H débil',c:'#6b5b3a',lv:2,re:/\b(him|her|his|has|had|have)\b/i,tip:'La h de him, her, his y has suele desaparecer: tell him suena tell im.',yg:['I asked her to stay','We should tell him now','Which has been decided']},
+ red:{n:'Reducciones (gonna)',c:'#7a4a5e',lv:2,re:/\b(gonna|wanna|gotta|going to|want to|got to|what do you)\b/i,tip:'Going to y want to suenan gonna y wanna; what do you suena whaddya.',yg:['What are you gonna do about it','I wanna know the truth','What do you mean by that']},
+ coa:{n:'Coalescencia',c:'#3d6b7a',lv:3,re:/\b\w*[td] (you|your|yet)\b/i,tip:'T o d + you suena ch o j: could you suena cudyu.',yg:['Could you help me','Not yet, I’m afraid','Did you see that']}};
+const ORD=['coa','red','hdb','con','link','drop','weak'],INT=[1,3,7,30],DAY=864e5;
+const $=s=>document.querySelector(s),app=$('#app'),sh=x=>[...x].sort(()=>Math.random()-.5),q=encodeURIComponent;
+let D={r:{},bad:[],errs:{},cur:null,s:[],exam:false,done:0};
+try{D=Object.assign(D,JSON.parse(localStorage.getItem('oido2')||'{}'))}catch(e){}
+const save=()=>{try{localStorage.setItem('oido2',JSON.stringify(D))}catch(e){}};
 const pct=k=>{const r=(D.r[k]||[]).slice(-20);return r.length?Math.floor(100*r.reduce((s,x)=>s+x[0],0)/r.reduce((s,x)=>s+x[1],0)):null};
 const norm=t=>t.toLowerCase().replace(/[’‘]/g,"'").replace(/\bgonna\b/g,'going to').replace(/\bwanna\b/g,'want to').replace(/\bgotta\b/g,'got to').replace(/\bcan't\b|\bcannot\b/g,'cant').replace(/n't\b/g,' not').replace(/'ll\b/g,' will').replace(/[^a-z0-9' ]+/g,' ').trim().split(/\s+/).filter(Boolean);
+const lev=(x,y)=>{const d=Array.from({length:x.length+1},(_,i)=>[i,...Array(y.length).fill(0)]);for(let j=1;j<=y.length;j++)d[0][j]=j;for(let i=1;i<=x.length;i++)for(let j=1;j<=y.length;j++)d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(x[i-1]===y[j-1]?0:1));return d[x.length][y.length]};
 function grade(ok,typed){
- const a=norm(ok),b=norm(typed),m=[...Array(a.length+1)].map(()=>Array(b.length+1).fill(0));
+ const a=norm(ok),sp=[],miss=[];
+ const b=norm(typed).map(w=>{if(a.includes(w))return w;const m=a.find(x=>x.length>=5&&lev(x,w)<=1);if(m){sp.push(w+' → '+m);return m}return w});
+ const m=[...Array(a.length+1)].map(()=>Array(b.length+1).fill(0));
  for(let i=a.length-1;i>=0;i--)for(let j=b.length-1;j>=0;j--)m[i][j]=a[i]===b[j]?m[i+1][j+1]+1:Math.max(m[i+1][j],m[i][j+1]);
  let i=0,j=0,h='';
- while(i<a.length){if(j<b.length&&a[i]===b[j]){h+=`<span class="w">${a[i]}</span>`;i++;j++}else if(j<b.length&&m[i][j+1]>=m[i+1][j])j++;else h+=`<span class="w x">${a[i++]}</span>`}
- return [m[0][0],a.length+Math.max(0,b.length-m[0][0]),h];
+ while(i<a.length){if(j<b.length&&a[i]===b[j]){h+=`<span class="w">${a[i]}</span>`;i++;j++}else if(j<b.length&&m[i][j+1]>=m[i+1][j])j++;else{h+=`<span class="w x">${a[i]}</span>`;miss.push(a[i++])}}
+ return {hit:m[0][0],tot:a.length+Math.max(0,b.length-m[0][0]),h,miss,sp};
 }
-const cat=t=>Object.keys(C).find(k=>C[k][2].test(t))||'weak';
-function makeCuts(segs){
- const ok=segs.filter(s=>{const n=norm(s.t).length;return n>2&&n<26&&s.b>s.a});
- const by={};ok.forEach(s=>(by[cat(s.t)]=by[cat(s.t)]||[]).push(s));
- const keys=Object.keys(by).sort((x,y)=>(pct(x)??-1)-(pct(y)??-1)),cuts=[];
- for(let i=0;cuts.length<6&&keys.some(k=>by[k].length);i++){const l=by[keys[i%keys.length]];if(l.length)cuts.push({...l.splice(Math.random()*l.length|0,1)[0],k:keys[i%keys.length]})}
- // 2 tramos largos al azar para huecos
- const used=new Set();
- for(let n=0;n<2&&segs.length>3;n++){let i=Math.random()*segs.length|0,j=i;while(j<segs.length-1&&segs[j].b-segs[i].a<30)j++;if(used.has(i)||segs[j].b-segs[i].a<15)continue;used.add(i);cuts.push({a:segs[i].a,b:segs[j].b,t:segs.slice(i,j+1).map(s=>s.t).join(' '),k:'gap'})}
- return cuts;
+const cat=t=>ORD.find(k=>C[k].re.test(t))||'weak';
+const edge=s=>{const a=s.a%30,b=s.b%30;return a<.5||b<.5||b>29.5};
+function cutsFrom(segs,src,m){
+ const f=(lo,hi,e)=>segs.filter(s=>{const n=norm(s.t).length;return n>=lo&&n<=hi&&s.b>s.a&&!D.bad.includes(s.t)&&(!e||!edge(s))});
+ let ok=f(4,12,1);if(ok.length<m)ok=f(4,14,0);
+ const by={};ok.forEach(s=>(by[cat(s.t)]=by[cat(s.t)]||[]).push({...s,k:cat(s.t),src}));
+ const ks=Object.keys(by).sort((x,y)=>(pct(x)??-1)-(pct(y)??-1)),out=[];
+ for(let i=0;out.length<m&&ks.some(k=>by[k].length);i++){const l=by[ks[i%ks.length]];if(l.length)out.push(l.splice(Math.random()*l.length|0,1)[0])}
+ return out;
 }
+function gapFrom(segs,src){
+ for(let t=0;t<9;t++){const i=Math.random()*segs.length|0;let j=i;while(j<segs.length-1&&segs[j].b-segs[i].a<15)j++;
+  const w=segs.slice(i,j+1),d=w[w.length-1].b-w[0].a;if(d>=8&&d<=26&&!w.some(edge))return{a:w[0].a,b:w[w.length-1].b,t:w.map(s=>s.t).join(' '),k:'gap',src}}
+ return null;
+}
+const S=['I was going to ask you for a cup of coffee.','Can you pick it up on your way out?','I missed the last bus last night.','Do you want to come with us?','I can’t make it on Friday.','Check it out and tell me what you think.','We stopped for lunch the next day.','We have got to leave in a minute.','Could you help me with this?','I asked her to stay a little longer.','She’s been waiting a while.','Turn it off and put it away.','What are you going to do this weekend?','Not yet, I’m afraid.','We should tell him now.'];
 
-let stop=()=>{};
-// motor: {play(rate), pause(), resume()} con aviso al terminar
 function audioEngine(a,c,end){
- let id;const watch=()=>{clearInterval(id);id=setInterval(()=>{if(a.currentTime>=c.b||a.ended){clearInterval(id);a.pause();end()}},80)};
- return {play:r=>{a.currentTime=c.a;a.playbackRate=r;a.play();watch()},pause:()=>{clearInterval(id);a.pause()},resume:()=>{a.currentTime=Math.max(c.a,a.currentTime-3);a.play();watch()}};
+ let id;const lo=Math.max(0,c.a-1.5),hi=c.b+.4;
+ const watch=()=>{clearInterval(id);id=setInterval(()=>{if(a.currentTime>=hi||a.ended){clearInterval(id);a.pause();end()}},80)};
+ return {play:()=>{a.currentTime=lo;a.playbackRate=1;a.play();watch()},pause:()=>{clearInterval(id);a.pause()},resume:()=>{a.currentTime=Math.max(lo,a.currentTime-3);a.play();watch()}};
 }
 function ttsEngine(c,end){
- const s=window.speechSynthesis;let run=0,rate=1;
- const play=r=>{rate=r;const v=s&&s.getVoices().find(v=>/^en[-_](US|GB)/i.test(v.lang));if(!v){alert('No hay voz en inglés disponible todavía. Intenta de nuevo.');end();return false}s.cancel();const u=new SpeechSynthesisUtterance(c.t),n=++run;u.voice=v;u.lang=v.lang;u.rate=r;u.onend=u.onerror=()=>{if(n===run)end()};s.speak(u)};
- return {play,pause:()=>{run++;s&&s.cancel()},resume:()=>play(rate)};
+ const s=window.speechSynthesis;let run=0;
+ const play=()=>{const v=s&&s.getVoices().find(v=>/^en[-_](US|GB)/i.test(v.lang));if(!v){alert('No hay voz en inglés disponible todavía. Intenta de nuevo.');end();return}s.cancel();const u=new SpeechSynthesisUtterance(c.t),n=++run;u.voice=v;u.lang=v.lang;u.onend=u.onerror=()=>{if(n===run)end()};s.speak(u)};
+ return {play,pause:()=>{run++;s&&s.cancel()},resume:play};
 }
-function session(cuts,make){
- let n=0;
- const show=()=>{
-  stop();
-  const c=cuts[n];
-  if(!c){app.innerHTML='<div class="card"><div class="score">Listo</div><p>Terminaste. Revisa tu avance.</p></div>';return}
-  const gap=c.k==='gap',info=gap?['Completa los huecos','#17806d',0,'Antes de escuchar, adivina qué tipo de palabra falta.']:C[c.k];
-  let left=2,intr=2,playing=false,paused=false,done=false,body,keys=[];
-  if(gap){const w=c.t.split(/\s+/),pool=w.map((x,i)=>i).filter(i=>/^[a-z]{3,}[.,?!]?$/i.test(w[i])),step=Math.max(1,pool.length/6|0);keys=pool.filter((x,i)=>i%step===1%step).slice(0,6);body=w.map((x,i)=>keys.includes(i)?`<input type="text" class="g" aria-label="hueco" autocapitalize="off" autocorrect="off">`:x.replace(/</g,'')).join(' ');keys=keys.map(i=>w[i])}
-  else body='<textarea id="t" rows="3" placeholder="Escribe palabra por palabra" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>';
-  app.innerHTML=`<progress max="${cuts.length}" value="${n}"></progress><div class="card"><span class="chip" style="background:${info[1]}">${info[0]}</span> <small>${n+1} de ${cuts.length}</small>${gap?'<p>'+info[3]+'</p>':''}<button class="go big" id="play" aria-label="Escuchar">▶</button><div class="row"><small id="left"></small><button id="int"></button></div><div>${body}</div><div class="row"><button class="go" id="check">Revisar</button></div><div id="out" aria-live="polite"></div></div>`;
-  const paint=()=>{$('#left').textContent=done?'Repite las veces que quieras':paused?'Reanudar no gasta escucha':'Escuchas: '+'●'.repeat(left)+'○'.repeat(2-left);$('#play').disabled=playing||(!done&&!left&&!paused);$('#int').textContent=`Me interrumpieron (${intr})`;$('#int').disabled=done||!playing||!intr};
-  const e=make(c,()=>{playing=false;paint()});
-  const cut=()=>{e.pause();playing=false;paused=true;paint()};
-  stop=()=>{e.pause();document.onvisibilitychange=null};
-  document.onvisibilitychange=()=>{if(document.hidden&&playing&&!done)cut()};
-  $('#play').onclick=()=>{playing=true;if(paused){paused=false;e.resume()}else{if(!done)left--;e.play(1)}paint()};
-  $('#int').onclick=()=>{intr--;cut()};
-  $('#check').onclick=()=>{
-   const typed=gap?[...document.querySelectorAll('.g')].map(i=>i.value):$('#t').value;
-   if(!String(typed).replace(/,/g,'').trim())return;
-   e.pause();playing=paused=false;done=true;$('#check').disabled=true;paint();
-   let hit,tot,h;
-   if(gap){tot=keys.length;hit=0;h=keys.map((k,i)=>{const y=norm(k).join()===norm(typed[i]).join();hit+=y;return `<span class="w${y?'':' x'}">${i+1}. ${k.replace(/[.,?!]/g,'')}</span>`}).join('')}else[hit,tot,h]=grade(c.t,typed);
-   (D.r[c.k]=D.r[c.k]||[]).push([hit,tot]);save();
-   $('#out').innerHTML=`<div class="score">${Math.floor(100*hit/tot)||0}%</div><p>${h}</p><p><small>${info[3]}</small></p><div class="row"><a class="b" target="_blank" rel="noopener" href="https://youglish.com/pronounce/${encodeURIComponent(norm(c.t).slice(0,4).join(' '))}/english">Oírlo en YouGlish</a><button id="slow">Lento</button><button id="bad">Esto está mal</button><button class="go" id="next">Siguiente</button></div>`;
-   $('#slow').onclick=()=>{playing=true;e.play(.75);paint()};
-   $('#bad').onclick=ev=>{D.r[c.k].pop();D.bad.push(c.t);save();ev.target.disabled=true};
-   $('#next').onclick=()=>{n++;show()};
-  };
-  paint();
+const AU={};
+async function preload(qq){
+ const ids=[...new Set(qq.filter(c=>c.src!=='tts').map(c=>c.src))];
+ if(ids.length){let all=[];try{all=await tx('readonly',s=>s.getAll())}catch(e){}
+  ids.forEach(id=>{const it=all.find(x=>x.id===id);if(it&&!AU[id])AU[id]=new Audio(URL.createObjectURL(it.blob))})}
+ return qq.filter(c=>c.src==='tts'||AU[c.src]);
+}
+async function build(n,o){
+ const now=Date.now(),errs=Object.values(D.errs).sort((a,b)=>a.due-b.due);
+ if(o.errsOnly)return errs.slice(0,n);
+ const due=errs.filter(e=>e.due<=now).slice(0,Math.ceil(n*.3));
+ let libs=[];try{libs=await tx('readonly',s=>s.getAll())}catch(e){}
+ if(o.lib)libs=libs.filter(l=>l.id===o.lib);
+ let pool=[];libs.forEach(l=>{pool.push(...cutsFrom(l.segs,l.id,Math.ceil(n/libs.length)+3));const g=gapFrom(l.segs,l.id);if(g)pool.push(g)});
+ pool=sh(pool.filter(c=>!D.errs[c.t]));
+ if(!o.lib&&pool.length<n-due.length)pool.push(...sh(S).filter(t=>!D.errs[t]&&!D.bad.includes(t)).map(t=>({t,k:cat(t),src:'tts'})));
+ return sh([...due,...pool.slice(0,n-due.length)]);
+}
+let stop=()=>{};
+async function start(n,o={}){
+ app.innerHTML='<div class="card">Preparando ejercicios…</div>';
+ const qq=await preload(await build(n,o));
+ if(!qq.length){app.innerHTML='<div class="card"><p>Todavía no hay ejercicios. Guarda un audio en la pestaña Audios.</p></div>';return}
+ D.cur={q:qq,n:0};D.s=[];save();show();
+}
+async function resume(){D.cur.q=await preload(D.cur.q);show()}
+function record(c,hit,tot,miss){
+ (D.r[c.k]=D.r[c.k]||[]).push([hit,tot]);D.s.push({k:c.k,hit,tot,miss});
+ const e=D.errs[c.t],now=Date.now();
+ if(hit<tot)D.errs[c.t]={...c,box:1,due:now+INT[0]*DAY};
+ else if(e&&now>=e.due){if(e.box>=4){delete D.errs[c.t];D.done=(D.done||0)+1}else{e.box++;e.due=now+INT[e.box-1]*DAY}}
+ D.cur.n++;save();
+}
+function show(){
+ stop();const qq=D.cur.q,c=qq[D.cur.n];
+ if(!c){finish();return}
+ const gap=c.k==='gap',info=gap?{n:'Completa los huecos',c:'#17806d',tip:'Antes de escuchar, adivina qué tipo de palabra falta (nombre, verbo, número).'}:C[c.k];
+ const MAX=D.exam?2:5;let left=MAX,intr=2,playing=false,paused=false,done=false,body,keys=[];
+ if(gap){const w=c.t.split(/\s+/),pool=w.map((x,i)=>i).filter(i=>/^[a-z]{4,}[.,?!]?$/i.test(w[i])),step=Math.max(1,pool.length/3|0);keys=pool.filter((x,i)=>i%step===1%step).slice(0,3);
+  body=w.map((x,i)=>keys.includes(i)?'<input type="text" class="g" aria-label="hueco" autocapitalize="off" autocorrect="off">':x.replace(/</g,'')).join(' ');keys=keys.map(i=>w[i])}
+ else body='<textarea id="t" rows="2" placeholder="Escribe palabra por palabra" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>';
+ app.innerHTML=`<progress max="${qq.length}" value="${D.cur.n}"></progress><div class="card"><span class="chip" style="background:${info.c}">${info.n}</span> <small>${D.cur.n+1} de ${qq.length}${D.errs[c.t]?' · repaso':''}</small>${gap?'<p>'+info.tip+'</p>':''}<button class="go big" id="play" aria-label="Escuchar">▶</button><div class="row"><small id="left"></small>${D.exam?'<button id="int"></button>':''}</div><div>${body}</div><div class="row"><button class="go" id="check">Revisar</button><button id="end">Terminar ahora</button></div><div id="out" aria-live="polite"></div></div>`;
+ const paint=()=>{$('#left').textContent=done?'Repite las veces que quieras':paused?'Reanudar no gasta escucha':'Escuchas: '+'●'.repeat(left)+'○'.repeat(MAX-left);$('#play').disabled=playing||(!done&&!left&&!paused);if(D.exam){$('#int').textContent=`Me interrumpieron (${intr})`;$('#int').disabled=done||!playing||!intr}};
+ const e=c.src==='tts'?ttsEngine(c,()=>{playing=false;paint()}):audioEngine(AU[c.src],c,()=>{playing=false;paint()});
+ const cut=()=>{e.pause();playing=false;paused=true;paint()};
+ stop=()=>{e.pause();document.onvisibilitychange=null};
+ document.onvisibilitychange=()=>{if(document.hidden&&playing&&!done)cut()};
+ $('#play').onclick=()=>{playing=true;if(paused){paused=false;e.resume()}else{if(!done)left--;e.play()}paint()};
+ if(D.exam)$('#int').onclick=()=>{intr--;cut()};
+ $('#end').onclick=finish;
+ $('#check').onclick=()=>{
+  const typed=gap?[...document.querySelectorAll('.g')].map(i=>i.value):$('#t').value;
+  if(!String(typed).replace(/,/g,'').trim())return;
+  e.pause();playing=paused=false;done=true;$('#check').disabled=true;$('#end').disabled=true;paint();
+  let hit,tot,h,miss=[],sp=[];
+  if(gap){tot=keys.length;hit=0;h=keys.map((k,i)=>{const x=norm(k).join(),z=norm(typed[i]).join(),y=x===z||(x.length>=5&&lev(x,z)<=1);if(y)hit++;else miss.push(x);return `<span class="w${y?'':' x'}">${i+1}. ${k.replace(/[.,?!]/g,'')}</span>`}).join('')}
+  else{const g=grade(c.t,typed);({hit,tot,h,miss,sp}=g)}
+  record(c,hit,tot,miss);
+  $('#out').innerHTML=`<div class="score">${Math.floor(100*hit/tot)||0}%</div><p>${h}</p>${sp.length?'<small>Ortografía (contó como bien oído): '+sp.join(', ')+'</small>':''}<p><small>${info.tip}</small></p><p><small>Ahora escucha con el texto delante y atento a lo amarillo.</small></p><div class="row"><button id="wt">Escuchar con el texto</button><button id="bad">Esto está mal</button><button class="go" id="next">Siguiente</button></div>`;
+  $('#wt').onclick=()=>{playing=true;e.play();paint()};
+  $('#bad').onclick=ev=>{D.r[c.k].pop();D.s.pop();delete D.errs[c.t];D.bad.push(c.t);save();ev.target.disabled=true};
+  $('#next').onclick=show;
  };
- show();
-}
-
-
-let cache=null;
-function subir(){
- app.innerHTML=`<div class="card"><h2>Sube tu audio o video</h2><p>MP3, M4A, WAV o MP4. Para empezar, de 2 a 5 minutos.</p><input type="file" id="f" ${'accept="audio/*,video/*,.mp3,.m4a,.mp4,.wav,.mov,.webm,.ogg,.aac"'}><p>Transcribir los primeros <select id="len"><option value="3">3 min (rápido)</option><option value="6">6 min</option><option value="10">10 min (lento)</option></select></p><p id="st" aria-live="polite"></p><div class="row" id="go"></div></div>`;
- const st=m=>{const e=$('#st');if(e)e.textContent=m},ready=()=>{if(!$('#go'))return;st('Listo. Elige un tipo de práctica.');$('#go').innerHTML='<button class="go" id="s1">Dictado y huecos</button><button class="go" id="s2">Unir columnas</button>';$('#s1').onclick=()=>session(makeCuts(cache.segs),(c,end)=>audioEngine(cache.a,c,end));$('#s2').onclick=()=>match(cache.segs,cache.a)};
- if(cache)ready();
- $('#f').onchange=async ev=>{const f=ev.target.files[0];if(!f)return;st('Archivo: '+f.name);
-  try{const segs=await whisper(f,st);if(segs.length<5)throw'No detecté frases claras. Prueba otro audio.';cache={segs,a:new Audio(URL.createObjectURL(f))};ready()}catch(e){st(String(e))}};
-}
-function match(segs,a){
- const sh=x=>[...x].sort(()=>Math.random()-.5),ok=segs.filter(s=>{const n=norm(s.t).length;return n>=5&&n<26&&s.b>s.a});
- if(ok.length<5){app.innerHTML='<div class="card">Este audio no tiene frases suficientes (necesito 5).</div>';return}
- const pick=sh(ok).slice(0,5),opts=sh([...pick,...sh(ok.filter(s=>!pick.includes(s))).slice(0,3)]),L='ABCDEFGH',left=[2,2,2,2,2],E=pick.map((c,i)=>audioEngine(a,c,()=>{cur=-1;paint()}));let cur=-1,intr=2,done=false;
- app.innerHTML=`<div class="card"><h2>Une cada audio con lo que se dijo</h2><p>Hay 8 opciones y solo 5 son correctas. Cada audio se escucha 2 veces.</p>${opts.map((o,i)=>`<p><b>${L[i]}</b> `+o.t.replace(/</g,'')+'</p>').join('')}</div>`+pick.map((c,i)=>`<div class="card"><b>Audio ${i+1}</b> <small id="l${i}"></small><div class="row"><button class="go" id="p${i}">Escuchar</button><select id="s${i}"><option value="">Elige</option>${opts.map((o,j)=>`<option value="${j}">${L[j]}</option>`).join('')}</select></div><div id="r${i}"></div></div>`).join('')+'<div class="row"><button id="int"></button><button class="go" id="chk">Revisar todo</button></div><div id="res"></div>';
- const paint=()=>{pick.forEach((c,i)=>{$('#l'+i).textContent=done?'':'Escuchas: '+left[i];$('#p'+i).disabled=cur>=0||(!done&&!left[i])});$('#int').textContent=`Me interrumpieron (${intr})`;$('#int').disabled=done||cur<0||!intr};
- pick.forEach((c,i)=>$('#p'+i).onclick=()=>{if(!done)left[i]--;cur=i;E[i].play(1);paint()});
- $('#int').onclick=()=>{intr--;E[cur].pause();left[cur]++;cur=-1;paint()};
- document.onvisibilitychange=()=>{if(document.hidden&&cur>=0&&!done){E[cur].pause();left[cur]++;cur=-1;paint()}};stop=()=>{E.forEach(e=>e.pause());document.onvisibilitychange=null};
- $('#chk').onclick=()=>{if(done)return;done=true;stop();let hit=0;pick.forEach((c,i)=>{const v=$('#s'+i).value,y=v!==''&&opts[+v]===c;hit+=y;$('#r'+i).innerHTML=`<span class="w${y?'':' x'}">${y?'Correcto':'Era '+L[opts.indexOf(c)]}</span>`;$('#s'+i).disabled=true});(D.r.match=D.r.match||[]).push([hit,5]);save();$('#res').innerHTML=`<div class="score">${hit} de 5</div>`;paint()};
  paint();
 }
-const S=['I was going to ask you for a cup of coffee.','Can you pick it up on your way out?','I missed the last bus last night.','Do you want to come with us?','I can’t make it on Friday.','There was a lot of traffic on the way to work.','Check it out and tell me what you think.','We stopped for lunch the next day.','We have got to leave in a minute.','You can pay at the front desk.','Some of them were waiting for an answer.','Turn it off and put it away.','She just walked past the front desk.','What are you going to do this weekend?','They can’t find their tickets.'];
-function frases(){session([...S].sort(()=>Math.random()-.5).filter(t=>!D.bad.includes(t)).slice(0,5).map(t=>({t,k:cat(t)})),ttsEngine)}
-const SONGS=`What Do You Mean - Justin Bieber|Shake It Off - Taylor Swift|Want to Want Me - Jason Derulo|Last Friday Night - Katy Perry|Can't Stop the Feeling - Justin Timberlake|Let It Be - The Beatles|Don't Start Now - Dua Lipa|I Want It That Way - Backstreet Boys|Wake Me Up - Avicii|Count on Me - Bruno Mars|Just the Way You Are - Bruno Mars|Call Me Maybe - Carly Rae Jepsen|We Are Never Ever Getting Back Together - Taylor Swift|Love Me Like You Do - Ellie Goulding|Shut Up and Dance - Walk the Moon|Rolling in the Deep - Adele|Someone Like You - Adele|Hold Back the River - James Bay|Stuck with U - Ariana Grande|Treat You Better - Shawn Mendes|Sorry - Justin Bieber|Thinking Out Loud - Ed Sheeran|As It Was - Harry Styles|Flowers - Miley Cyrus|Levitating - Dua Lipa`;
-const VIDS=`TED Tim Urban procrastinator|TED Simon Sinek start with why|TED Ken Robinson schools creativity|TED Julian Treasure speak so people listen|TED Brene Brown vulnerability|TED Amy Cuddy body language|TED Angela Duckworth grit|TED Matt Cutts 30 days|TEDx Josh Kaufman first 20 hours|TEDx Mel Robbins stop screwing yourself over|Hot Ones Gordon Ramsay|Hot Ones Billie Eilish|Hot Ones Shaq|Hot Ones Jennifer Lawrence|Hot Ones Paul Rudd|Vogue 73 Questions Taylor Swift|Vogue 73 Questions Emma Stone|Vogue 73 Questions Margot Robbie|Carpool Karaoke Adele|Carpool Karaoke Bruno Mars|Carpool Karaoke Michelle Obama|Carpool Karaoke Ed Sheeran|WIRED Autocomplete Interview Tom Holland|Ariana Grande Wheel of Musical Impressions Fallon|Steve Jobs Stanford commencement speech`;
-function lista(){
- const ol=s=>'<ol>'+s.split('|').map(x=>`<li><a target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=${encodeURIComponent(x)}">${x}</a></li>`).join('')+'</ol>';
- app.innerHTML=`<div class="card"><h2>Empieza aquí</h2><p>Primero los videos 11 a 22 (conversación), luego las charlas 1 a 10, y las canciones para variar.</p><h3>25 videos</h3>${ol(VIDS)}<h3>25 canciones</h3>${ol(SONGS)}</div>`;
+function finish(){
+ stop();const s=D.s||[],by={};
+ s.forEach(x=>{const o=by[x.k]=by[x.k]||{n:0,f:0,w:{}};o.n++;if(x.hit<x.tot)o.f++;x.miss.forEach(w=>o.w[w]=(o.w[w]||0)+1)});
+ const rows=Object.keys(by).filter(k=>by[k].f).sort((a,b)=>(C[a]?C[a].lv:9)-(C[b]?C[b].lv:9)||by[b].f-by[a].f);
+ const tw=o=>Object.entries(o.w).sort((a,b)=>b[1]-a[1]).slice(0,6).map(([w,n])=>w+(n>1?' ×'+n:'')).join(', ');
+ const acc=s.length?Math.floor(100*s.reduce((t,x)=>t+x.hit,0)/s.reduce((t,x)=>t+x.tot,0)):0;
+ const bank=Object.keys(D.errs).length,left=D.cur&&D.cur.n<D.cur.q.length;
+ const txt=`Resumen de práctica de listening. Ejercicios: ${s.length}. Palabras acertadas: ${acc}%.\n`+rows.map(k=>`- ${C[k]?C[k].n:'Huecos'}: fallé ${by[k].f} de ${by[k].n}. Palabras: ${tw(by[k])}`).join('\n');
+ app.innerHTML=`<div class="card"><h2>Tu resumen</h2><p>${s.length} ejercicios, <b>${acc}%</b> de palabras acertadas. ${rows.length?'':'Sin fallos en esta tanda.'}</p><small>Orden: primero lo que tus libros marcan como más importante (nivel 1) y, dentro de cada nivel, lo que más fallaste. Las causas son probables, no seguras.</small></div>`+
+ rows.map(k=>{const c=C[k],o=by[k];return `<div class="card"><span class="chip" style="background:${c?c.c:'#17806d'}">${c?c.n:'Huecos'}</span> <small>${c?'Nivel '+c.lv:''}</small><p>Fallaste <b>${o.f} de ${o.n}</b>. Palabras: ${tw(o)}</p>${c?`<p><small>Probable causa: ${c.tip}</small></p><p>Búscalo en YouGlish:</p><div class="row">${c.yg.map(p=>`<a class="b" target="_blank" rel="noopener" href="https://youglish.com/pronounce/${q(p)}/english">${p}</a>`).join('')}</div><small>Meta: acertarlo en 4 repasos espaciados (1, 3, 7 y 30 días) y en un audio nuevo.</small>`:''}</div>`}).join('')+
+ `<div class="card"><p>Fallos en tu banco: <b>${bank}</b>. Dominados: <b>${D.done||0}</b>.</p><div class="row">${left?'<button class="go" id="cont">Continuar sesión</button>':''}<button class="go" id="more">Nueva sesión corta</button>${bank?'<button id="rep">Repetir mis fallos</button>':''}</div><small>Si quieres, copia este resumen y pégalo en cualquier chat de IA gratis para pedir ideas:</small><textarea rows="4" readonly id="cp"></textarea></div>`;
+ $('#cp').value=txt;if($('#cont'))$('#cont').onclick=show;$('#more').onclick=()=>start(5);if($('#rep'))$('#rep').onclick=()=>start(10,{errsOnly:1});
+ if(D.cur&&!left){D.cur=null;save()}
 }
-function avance(){
- app.innerHTML='<div class="card"><p>Meta: 95% (últimos 20 intentos).</p>'+Object.entries(C).map(([k,c])=>[k,c[0]]).concat([['gap','Huecos'],['match','Unir columnas']]).map(([k,n])=>`<p><b>${n}</b> ${pct(k)==null?'sin medir':pct(k)+'%'}<progress max="100" value="${pct(k)||0}"></progress></p>`).join('')+'</div>';
-}
-// Biblioteca: audios guardados en este dispositivo
-function parseTimed(x){const L=[];for(const l of x.split(/\r?\n/)){const m=l.match(/^\s*\[?(?:(\d+):)?(\d{1,2}):(\d{2}(?:[.,]\d+)?)\]?\s*(.*)/);if(m){const e=m[4].match(/-->\s*(?:(\d+):)?(\d+):(\d+(?:[.,]\d+)?)/),s=(h,mm,ss)=>(+h||0)*3600+ +mm*60+parseFloat(ss.replace(',','.'));L.push({a:s(m[1],m[2],m[3]),b:e?s(e[1],e[2],e[3]):null,t:e?'':m[4]})}else if(L.length&&l.trim()&&!/^\d+$/.test(l.trim()))L[L.length-1].t+=' '+l.trim()}
- return L.map((s,i)=>({a:s.a,b:s.b??(L[i+1]?L[i+1].a:s.a+6),t:s.t.replace(/<[^>]+>|\[[^\]]*\]/g,'').trim()})).filter(s=>s.t)}
+
+const parseTimed=x=>{const L=[];for(const l of x.split(/\r?\n/)){const m=l.match(/^\s*\[?(?:(\d+):)?(\d{1,2}):(\d{2}(?:[.,]\d+)?)\]?\s*(.*)/);if(m){const e=m[4].match(/-->\s*(?:(\d+):)?(\d+):(\d+(?:[.,]\d+)?)/),s=(h,mm,ss)=>(+h||0)*3600+ +mm*60+parseFloat(ss.replace(',','.'));L.push({a:s(m[1],m[2],m[3]),b:e?s(e[1],e[2],e[3]):null,t:e?'':m[4]})}else if(L.length&&l.trim()&&!/^\d+$/.test(l.trim()))L[L.length-1].t+=' '+l.trim()}
+ return L.map((s,i)=>({a:s.a,b:s.b??(L[i+1]?L[i+1].a:s.a+6),t:s.t.replace(/<[^>]+>|\[[^\]]*\]/g,'').trim()})).filter(s=>s.t)};
 function align(segs,text){const off=text.replace(/\[[^\]]*\]/g,' ').split(/\s+/).filter(w=>norm(w).length),o=off.map(w=>norm(w).join(' ')),w=[];segs.forEach((s,k)=>s.t.split(/\s+/).forEach(x=>{const t=norm(x).join(' ');if(t)w.push([t,k])}));
  const n=w.length,m=o.length,d=Array.from({length:n+1},()=>new Uint16Array(m+1));for(let i=n-1;i>=0;i--)for(let j=m-1;j>=0;j--)d[i][j]=w[i][0]===o[j]?d[i+1][j+1]+1:Math.max(d[i+1][j],d[i][j+1]);
  const r={};for(let i=0,j=0;i<n&&j<m;){if(w[i][0]===o[j]){const k=w[i][1];(r[k]=r[k]||[j,j])[1]=j;i++;j++}else if(d[i+1][j]>=d[i][j+1])i++;else j++}
@@ -156,7 +180,7 @@ function align(segs,text){const off=text.replace(/\[[^\]]*\]/g,' ').split(/\s+/)
 async function chunks(p,pcm,st){const out=[],N=Math.ceil(pcm.length/480000),t0=Date.now();
  for(let i=0;i<N;i++){st(`Transcribiendo parte ${i+1} de ${N}… (${Math.round((Date.now()-t0)/1000)} s). No cierres esta pantalla.`);await new Promise(r=>setTimeout(r,60));
   const r=await p(pcm.slice(i*480000,(i+1)*480000),{return_timestamps:true});
-  (r.chunks||[]).forEach(c=>{const a=i*30+(c.timestamp[0]||0),b=i*30+(c.timestamp[1]??30);out.push({a,b,t:c.text.trim()})})}
+  (r.chunks||[]).forEach(c=>{out.push({a:i*30+(c.timestamp[0]||0),b:i*30+(c.timestamp[1]??30),t:c.text.trim()})})}
  return out.filter(s=>s.t&&!/^[\[(♪]/.test(s.t))}
 async function whisper(f,st){
  const mins=+(($('#len')||{}).value||3);st('Abriendo el archivo…');let pcm;
@@ -169,25 +193,55 @@ async function whisper(f,st){
 }
 const db=()=>new Promise((ok,no)=>{const r=indexedDB.open('oidofino',1);r.onupgradeneeded=()=>r.result.createObjectStore('a',{keyPath:'id'});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
 const tx=async(mode,fn)=>{const d=await db();return new Promise((ok,no)=>{const t=d.transaction('a',mode),r=fn(t.objectStore('a'));t.oncomplete=()=>ok(r.result);t.onerror=t.onabort=()=>no(t.error)})};
-async function biblio(){
- app.innerHTML=`<div class="card"><h2>Guardar audio</h2><p>Paso 1: audio. Paso 2: letra (opcional). Paso 3: guardar.</p><input type="file" id="bf" accept="audio/*,video/*,.mp3,.m4a,.mp4,.wav,.mov,.webm,.ogg,.aac"><p>Transcribir los primeros <select id="len"><option value="3">3 min (rápido)</option><option value="6">6 min</option><option value="10">10 min (lento)</option></select></p><p><textarea id="bt" rows="4" placeholder="Pega aquí la letra o transcripción (con o sin tiempos)"></textarea></p><button class="go" id="bs">Guardar</button><p id="bm" aria-live="polite"></p></div><div id="bl"></div>`;
+const ACC='accept="audio/*,video/*,.mp3,.m4a,.mp4,.wav,.mov,.webm,.ogg,.aac"';
+async function audios(){
+ app.innerHTML=`<div class="card"><h2>Guardar audio</h2><p>Paso 1: audio o video. Paso 2: letra (opcional). Paso 3: guardar.</p><input type="file" id="bf" ${ACC}><p>Transcribir los primeros <select id="len"><option value="3">3 min (rápido)</option><option value="6">6 min</option><option value="10">10 min (lento)</option></select></p><p><textarea id="bt" rows="4" placeholder="Pega aquí la letra o transcripción (con o sin tiempos)"></textarea></p><button class="go" id="bs">Guardar</button><p id="bm" aria-live="polite"></p></div><div id="bl"></div>`;
  const st=m=>{const e=$('#bm');if(e)e.textContent=m};
  $('#bs').onclick=async ev=>{const f=$('#bf').files[0],x=$('#bt').value.trim();if(!f){st('Falta elegir el audio.');return}ev.target.disabled=true;
   try{let segs=parseTimed(x);if(!segs.length){segs=await whisper(f,st);if(x)segs=align(segs,x)}
-   if(!makeCuts(segs).length)throw'No encontré frases claras. Revisa que la letra sea de este audio.';
-   await tx('readwrite',s=>s.put({id:Date.now(),name:f.name,blob:f,segs,own:!!x}));if($('#bs'))biblio()}
+   if(segs.length<5)throw'No encontré frases claras. Revisa que la letra sea de este audio.';
+   await tx('readwrite',s=>s.put({id:Date.now(),name:f.name,blob:f,segs,own:!!x}));if($('#bs'))audios()}
   catch(e){st('No se guardó: '+e);ev.target.disabled=false}};
  try{const all=await tx('readonly',s=>s.getAll()),box=$('#bl');if(!box)return;
-  all.forEach(it=>{const d=document.createElement('div');d.className='card';d.innerHTML='<b></b><br><small></small><div class="row"><button class="go">Practicar</button><button class="go">Unir columnas</button><button>Borrar</button></div>';d.querySelector('b').textContent=''+it.name;d.querySelector('small').textContent=it.own?'Con tu texto':'Transcripción automática';
-   const [p,m,del]=d.querySelectorAll('button');p.onclick=()=>{const a=new Audio(URL.createObjectURL(it.blob));session(makeCuts(it.segs),(c,end)=>audioEngine(a,c,end))};m.onclick=()=>match(it.segs,new Audio(URL.createObjectURL(it.blob)));
+  all.forEach(it=>{const d=document.createElement('div');d.className='card';d.innerHTML='<b></b><br><small></small><div class="row"><button class="go">Practicar este audio</button><button>Unir columnas</button><button>Borrar</button></div>';d.querySelector('b').textContent=it.name;d.querySelector('small').textContent=it.own?'Con tu texto':'Transcripción automática';
+   const [p,m,del]=d.querySelectorAll('button');p.onclick=()=>start(8,{lib:it.id});m.onclick=()=>match(it.segs,new Audio(URL.createObjectURL(it.blob)));
    del.onclick=async()=>{if(del.textContent==='Borrar'){del.textContent='¿Seguro? Toca otra vez';return}await tx('readwrite',s=>s.delete(it.id));d.remove()};box.append(d)})}
  catch(e){st('Este navegador no permite guardar audios aquí.')}
 }
-const tabs={subir,biblio,frases,lista,avance};
-function go(t){stop();stop=()=>{};document.querySelectorAll('nav button').forEach(b=>b.toggleAttribute('aria-current',b.dataset.t===t));tabs[t]()}
+function match(segs,a){
+ const ok=segs.filter(s=>{const n=norm(s.t).length;return n>=5&&n<26&&s.b>s.a});
+ if(ok.length<5){app.innerHTML='<div class="card">Este audio no tiene frases suficientes (necesito 5).</div>';return}
+ const pick=sh(ok).slice(0,5),opts=sh([...pick,...sh(ok.filter(s=>!pick.includes(s))).slice(0,3)]),L='ABCDEFGH',left=[2,2,2,2,2],E=pick.map((c,i)=>audioEngine(a,c,()=>{cur=-1;paint()}));let cur=-1,intr=2,done=false;
+ app.innerHTML=`<div class="card"><h2>Une cada audio con lo que se dijo</h2><p>Hay hasta 8 opciones y solo 5 son correctas. Cada audio se escucha 2 veces.</p>${opts.map((o,i)=>`<p><b>${L[i]}</b> `+o.t.replace(/</g,'')+'</p>').join('')}</div>`+pick.map((c,i)=>`<div class="card"><b>Audio ${i+1}</b> <small id="l${i}"></small><div class="row"><button class="go" id="p${i}">Escuchar</button><select id="s${i}"><option value="">Elige</option>${opts.map((o,j)=>`<option value="${j}">${L[j]}</option>`).join('')}</select></div><div id="r${i}"></div></div>`).join('')+'<div class="row"><button id="int"></button><button class="go" id="chk">Revisar todo</button></div><div id="res"></div>';
+ const paint=()=>{pick.forEach((c,i)=>{$('#l'+i).textContent=done?'':'Escuchas: '+left[i];$('#p'+i).disabled=cur>=0||(!done&&!left[i])});$('#int').textContent=`Me interrumpieron (${intr})`;$('#int').disabled=done||cur<0||!intr};
+ pick.forEach((c,i)=>$('#p'+i).onclick=()=>{if(!done)left[i]--;cur=i;E[i].play();paint()});
+ $('#int').onclick=()=>{intr--;E[cur].pause();left[cur]++;cur=-1;paint()};
+ document.onvisibilitychange=()=>{if(document.hidden&&cur>=0&&!done){E[cur].pause();left[cur]++;cur=-1;paint()}};stop=()=>{E.forEach(e=>e.pause());document.onvisibilitychange=null};
+ $('#chk').onclick=()=>{if(done)return;done=true;stop();let hit=0;pick.forEach((c,i)=>{const v=$('#s'+i).value,y=v!==''&&opts[+v]===c;hit+=y;$('#r'+i).innerHTML=`<span class="w${y?'':' x'}">${y?'Correcto':'Era '+L[opts.indexOf(c)]}</span>`;$('#s'+i).disabled=true});(D.r.match=D.r.match||[]).push([hit,5]);save();$('#res').innerHTML=`<div class="score">${hit} de 5</div>`;paint()};
+ paint();
+}
+const SONGS=`What Do You Mean - Justin Bieber|Shake It Off - Taylor Swift|Want to Want Me - Jason Derulo|Last Friday Night - Katy Perry|Can't Stop the Feeling - Justin Timberlake|Let It Be - The Beatles|Don't Start Now - Dua Lipa|I Want It That Way - Backstreet Boys|Wake Me Up - Avicii|Count on Me - Bruno Mars|Just the Way You Are - Bruno Mars|Call Me Maybe - Carly Rae Jepsen|We Are Never Ever Getting Back Together - Taylor Swift|Love Me Like You Do - Ellie Goulding|Shut Up and Dance - Walk the Moon|Rolling in the Deep - Adele|Someone Like You - Adele|Hold Back the River - James Bay|Stuck with U - Ariana Grande|Treat You Better - Shawn Mendes|Sorry - Justin Bieber|Thinking Out Loud - Ed Sheeran|As It Was - Harry Styles|Flowers - Miley Cyrus|Levitating - Dua Lipa`;
+const VIDS=`TED Tim Urban procrastinator|TED Simon Sinek start with why|TED Ken Robinson schools creativity|TED Julian Treasure speak so people listen|TED Brene Brown vulnerability|TED Amy Cuddy body language|TED Angela Duckworth grit|TED Matt Cutts 30 days|TEDx Josh Kaufman first 20 hours|TEDx Mel Robbins stop screwing yourself over|Hot Ones Gordon Ramsay|Hot Ones Billie Eilish|Hot Ones Shaq|Hot Ones Jennifer Lawrence|Hot Ones Paul Rudd|Vogue 73 Questions Taylor Swift|Vogue 73 Questions Emma Stone|Vogue 73 Questions Margot Robbie|Carpool Karaoke Adele|Carpool Karaoke Bruno Mars|Carpool Karaoke Michelle Obama|Carpool Karaoke Ed Sheeran|WIRED Autocomplete Interview Tom Holland|Ariana Grande Wheel of Musical Impressions Fallon|Steve Jobs Stanford commencement speech`;
+function lista(){
+ const ol=s=>'<ol>'+s.split('|').map(x=>`<li><a target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=${q(x)}">${x}</a></li>`).join('')+'</ol>';
+ app.innerHTML=`<div class="card"><h2>Qué escuchar</h2><p>Para practicar con audio real: conversación (videos 11 a 22) y charlas (1 a 10). Las canciones sirven para variar.</p><h3>25 videos</h3>${ol(VIDS)}<h3>25 canciones</h3>${ol(SONGS)}</div>`;
+}
+function avance(){
+ const ks=Object.keys(C).sort((a,b)=>C[a].lv-C[b].lv),bx=[1,2,3,4].map(b=>Object.values(D.errs).filter(e=>e.box===b).length);
+ app.innerHTML='<div class="card"><h2>Avance por fenómeno</h2><small>Últimos 20 intentos. Meta provisional: 95%.</small>'+ks.map(k=>`<p><b>${C[k].n}</b> (nivel ${C[k].lv}) ${pct(k)==null?'sin medir':pct(k)+'%'}<progress max="100" value="${pct(k)||0}"></progress></p>`).join('')+`</div><div class="card"><h2>Banco de fallos</h2><p>Caja 1 (mañana): ${bx[0]}. Caja 2 (3 días): ${bx[1]}. Caja 3 (7 días): ${bx[2]}. Caja 4 (30 días): ${bx[3]}.<br>Dominados: ${D.done||0}.</p><small>Un fallo sube de caja solo si lo aciertas cuando ya toca repasarlo.</small></div>`;
+}
+async function hoy(){
+ const all=Object.keys(D.errs).length,due=Object.values(D.errs).filter(e=>e.due<=Date.now()).length,cur=D.cur&&D.cur.n<D.cur.q.length;
+ const w=Object.keys(C).filter(k=>pct(k)!=null).sort((a,b)=>pct(a)-pct(b))[0];
+ app.innerHTML=`<div class="card"><h2>Hoy</h2><p>Fallos por repasar hoy: <b>${due}</b> (en tu banco: ${all}).${w?'<br>Lo que más te cuesta: <b>'+C[w].n+'</b> ('+pct(w)+'%).':''}</p><div class="row">${cur?'<button class="go" id="cont">Continuar donde me quedé</button>':''}</div><div class="row"><button class="go" id="s5">Corta · 5 min</button><button class="go" id="s30">Media · 30 min</button><button class="go" id="s60">Larga · 60 min</button></div>${all?'<div class="row"><button id="rep">Repetir mis fallos</button></div>':''}<p><label><input type="checkbox" id="ex" ${D.exam?'checked':''}> Modo examen: solo 2 escuchas</label></p><small>Sin examen puedes escuchar hasta 5 veces cada frase, y el texto aparece al final. Puedes parar cuando quieras con «Terminar ahora».</small></div>`;
+ if(cur)$('#cont').onclick=resume;$('#s5').onclick=()=>start(5);$('#s30').onclick=()=>start(25);$('#s60').onclick=()=>start(50);
+ if(all)$('#rep').onclick=()=>start(10,{errsOnly:1});$('#ex').onchange=e=>{D.exam=e.target.checked;save()};
+}
+const tabs={hoy,audios,avance,lista};
+function go(t){stop();stop=()=>{};document.onvisibilitychange=null;document.querySelectorAll('nav button').forEach(b=>b.toggleAttribute('aria-current',b.dataset.t===t));tabs[t]()}
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>go(b.dataset.t));
 window.speechSynthesis&&speechSynthesis.getVoices();
-go('subir');
+go('hoy');
 </script>
 </body>
 </html>
