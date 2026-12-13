@@ -68,21 +68,22 @@ function grade(ok,typed){
  for(let i=a.length-1;i>=0;i--)for(let j=b.length-1;j>=0;j--)m[i][j]=a[i]===b[j]?m[i+1][j+1]+1:Math.max(m[i+1][j],m[i][j+1]);
  let i=0,j=0,h='';
  while(i<a.length){if(j<b.length&&a[i]===b[j]){h+=`<span class="w">${a[i]}</span>`;i++;j++}else if(j<b.length&&m[i][j+1]>=m[i+1][j])j++;else{h+=`<span class="w x">${a[i]}</span>`;miss.push(a[i++])}}
- return {hit:m[0][0],tot:a.length+Math.max(0,b.length-m[0][0]),h,miss,sp};
+ return {hit:m[0][0],tot:a.length,extra:Math.max(0,b.length-m[0][0]),h,miss,sp};
 }
+const preOf=(segs,s)=>{const p=segs[segs.indexOf(s)-1];return p&&s.a-p.b<3?p.t.split(/\s+/).slice(-4).join(' '):''};
 const cat=t=>ORD.find(k=>C[k].re.test(t))||'weak';
 const edge=s=>{const a=s.a%30,b=s.b%30;return a<.5||b<.5||b>29.5};
 function cutsFrom(segs,src,m){
  const f=(lo,hi,e)=>segs.filter(s=>{const n=norm(s.t).length;return n>=lo&&n<=hi&&s.b>s.a&&!D.bad.includes(s.t)&&(!e||!edge(s))});
  let ok=f(4,12,1);if(ok.length<m)ok=f(4,14,0);
- const by={};ok.forEach(s=>(by[cat(s.t)]=by[cat(s.t)]||[]).push({...s,k:cat(s.t),src}));
+ const by={};ok.forEach(s=>(by[cat(s.t)]=by[cat(s.t)]||[]).push({...s,k:cat(s.t),src,pre:preOf(segs,s)}));
  const ks=Object.keys(by).sort((x,y)=>(pct(x)??-1)-(pct(y)??-1)),out=[];
  for(let i=0;out.length<m&&ks.some(k=>by[k].length);i++){const l=by[ks[i%ks.length]];if(l.length)out.push(l.splice(Math.random()*l.length|0,1)[0])}
  return out;
 }
 function gapFrom(segs,src){
  for(let t=0;t<9;t++){const i=Math.random()*segs.length|0;let j=i;while(j<segs.length-1&&segs[j].b-segs[i].a<15)j++;
-  const w=segs.slice(i,j+1),d=w[w.length-1].b-w[0].a;if(d>=8&&d<=26&&!w.some(edge))return{a:w[0].a,b:w[w.length-1].b,t:w.map(s=>s.t).join(' '),k:'gap',src}}
+  const w=segs.slice(i,j+1),d=w[w.length-1].b-w[0].a;if(d>=8&&d<=26&&!w.some(edge))return{a:w[0].a,b:w[w.length-1].b,t:w.map(s=>s.t).join(' '),k:'gap',src,pre:preOf(segs,w[0])}}
  return null;
 }
 const S=['I was going to ask you for a cup of coffee.','Can you pick it up on your way out?','I missed the last bus last night.','Do you want to come with us?','I can’t make it on Friday.','Check it out and tell me what you think.','We stopped for lunch the next day.','We have got to leave in a minute.','Could you help me with this?','I asked her to stay a little longer.','She’s been waiting a while.','Turn it off and put it away.','What are you going to do this weekend?','Not yet, I’m afraid.','We should tell him now.'];
@@ -138,7 +139,7 @@ function show(){
  if(gap){const w=c.t.split(/\s+/),pool=w.map((x,i)=>i).filter(i=>/^[a-z]{4,}[.,?!]?$/i.test(w[i])),step=Math.max(1,pool.length/3|0);keys=pool.filter((x,i)=>i%step===1%step).slice(0,3);
   body=w.map((x,i)=>keys.includes(i)?'<input type="text" class="g" aria-label="hueco" autocapitalize="off" autocorrect="off">':x.replace(/</g,'')).join(' ');keys=keys.map(i=>w[i])}
  else body='<textarea id="t" rows="2" placeholder="Escribe palabra por palabra" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>';
- app.innerHTML=`<progress max="${qq.length}" value="${D.cur.n}"></progress><div class="card"><span class="chip" style="background:${info.c}">${info.n}</span> <small>${D.cur.n+1} de ${qq.length}${D.errs[c.t]?' · repaso':''}</small>${gap?'<p>'+info.tip+'</p>':''}<button class="go big" id="play" aria-label="Escuchar">▶</button><div class="row"><small id="left"></small>${D.exam?'<button id="int"></button>':''}</div><div>${body}</div><div class="row"><button class="go" id="check">Revisar</button><button id="end">Terminar ahora</button></div><div id="out" aria-live="polite"></div></div>`;
+ app.innerHTML=`<progress max="${qq.length}" value="${D.cur.n}"></progress><div class="card"><span class="chip" style="background:${info.c}">${info.n}</span> <small>${D.cur.n+1} de ${qq.length}${D.errs[c.t]?' · repaso':''}</small>${gap?'<p>'+info.tip+'</p>':''}<p class="soft">${c.pre?'Justo antes se oye: <b>«…'+c.pre.replace(/</g,'')+'»</b>. <b>No lo escribas</b>: escribe lo que viene después.':'Escribe todo lo que oigas.'}</p><button class="go big" id="play" aria-label="Escuchar">▶</button><div class="row"><small id="left"></small>${D.exam?'<button id="int"></button>':''}</div><div>${body}</div><div class="row"><button class="go" id="check">Revisar</button><button id="end">Terminar ahora</button></div><div id="out" aria-live="polite"></div></div>`;
  const paint=()=>{$('#left').textContent=done?'Repite las veces que quieras':paused?'Reanudar no gasta escucha':'Escuchas: '+'●'.repeat(left)+'○'.repeat(MAX-left);$('#play').disabled=playing||(!done&&!left&&!paused);if(D.exam){$('#int').textContent=`Me interrumpieron (${intr})`;$('#int').disabled=done||!playing||!intr}};
  const e=c.src==='tts'?ttsEngine(c,()=>{playing=false;paint()}):audioEngine(AU[c.src],c,()=>{playing=false;paint()});
  const cut=()=>{e.pause();playing=false;paused=true;paint()};
@@ -151,11 +152,11 @@ function show(){
   const typed=gap?[...document.querySelectorAll('.g')].map(i=>i.value):$('#t').value;
   if(!String(typed).replace(/,/g,'').trim())return;
   e.pause();playing=paused=false;done=true;$('#check').disabled=true;$('#end').disabled=true;paint();
-  let hit,tot,h,miss=[],sp=[];
+  let hit,tot,h,miss=[],sp=[],extra=0;
   if(gap){tot=keys.length;hit=0;h=keys.map((k,i)=>{const x=norm(k).join(),z=norm(typed[i]).join(),y=x===z||(x.length>=5&&lev(x,z)<=1);if(y)hit++;else miss.push(x);return `<span class="w${y?'':' x'}">${i+1}. ${k.replace(/[.,?!]/g,'')}</span>`}).join('')}
-  else{const g=grade(c.t,typed);({hit,tot,h,miss,sp}=g)}
+  else{const g=grade(c.t,typed);({hit,tot,h,miss,sp,extra}=g)}
   record(c,hit,tot,miss);
-  $('#out').innerHTML=`<div class="score">${Math.floor(100*hit/tot)||0}%</div><p>${h}</p>${sp.length?'<small>Ortografía (contó como bien oído): '+sp.join(', ')+'</small>':''}<p><small>${info.tip}</small></p><p><small>Ahora escucha con el texto delante y atento a lo amarillo.</small></p><div class="row"><button id="wt">Escuchar con el texto</button><button id="bad">Esto está mal</button><button class="go" id="next">Siguiente</button></div>`;
+  $('#out').innerHTML=`<div class="score">${Math.floor(100*hit/tot)||0}%</div><p>${h}</p>${sp.length?'<small>Ortografía (contó como bien oído): '+sp.join(', ')+'</small><br>':''}${extra?'<small>Palabras de más: '+extra+' (no restan puntos).</small>':''}${c.pre&&hit/tot<.3&&!gap&&norm(String(typed)).filter(x=>norm(c.pre).includes(x)).length>=2?'<p><b>Parece que escribiste lo que se oye antes.</b> Lo que cuenta es lo que viene después de «…'+c.pre.replace(/</g,'')+'».</p>':''}<p><small>${info.tip}</small></p><p><small>Ahora escucha con el texto delante y atento a lo amarillo.</small></p><div class="row"><button id="wt">Escuchar con el texto</button><button id="bad">Esto está mal</button><button class="go" id="next">Siguiente</button></div>`;
   $('#wt').onclick=()=>{playing=true;e.play();paint()};
   $('#bad').onclick=ev=>{D.r[c.k].pop();D.s.pop();delete D.errs[c.t];D.bad.push(c.t);save();ev.target.disabled=true};
   $('#next').onclick=show;
@@ -210,7 +211,7 @@ function sync(f,L){
  $('#pl').onclick=()=>{a.currentTime=0;a.play();on=true;paint()};
  $('#pz').onclick=()=>{a.paused?a.play():a.pause()};
  $('#und').onclick=()=>{T.pop();paint()};
- $('#tap').onclick=async()=>{T.push(a.currentTime);paint();
+ $('#tap').onclick=async()=>{T.push(Math.max(0,a.currentTime-.3));paint();
   if(T.length===L.length){a.pause();stop=()=>{};
    try{await tx('readwrite',s=>s.put({id:Date.now(),name:f.name,blob:f,segs:mkSegs(T,L),own:true}));audios()}catch(e){$('#sm').textContent='No se pudo guardar: '+e}}};
  stop=()=>a.pause();paint();
