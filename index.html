@@ -37,6 +37,12 @@ progress{width:100%;accent-color:var(--main)}
 li{margin:8px 0}li a{color:var(--main)}
 small,.soft{color:var(--soft)}details{margin-top:12px}summary{cursor:pointer;font-weight:600}
 .how div{margin:6px 0}hr{border:0;border-top:1px solid var(--line);margin:16px 0}
+main{transition:none}main.wide{max-width:1000px}.cols{display:block}
+@media(min-width:900px){.cols{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+button.lnk{border:0;background:none;color:var(--soft);text-decoration:underline;padding:4px 6px;font-weight:500}
+button.play{width:64px;height:64px;border-radius:50%;font-size:1.5rem;padding:0;flex:none}
+.mid{align-items:center}.how{margin:8px 0;font-size:.95rem}.lyr{font-size:1.15rem}
 </style>
 </head>
 <body>
@@ -63,13 +69,13 @@ const pct=k=>{const r=(D.r[k]||[]).slice(-20);return r.length?Math.floor(100*r.r
 const norm=t=>t.toLowerCase().replace(/[’‘]/g,"'").replace(/\bgonna\b/g,'going to').replace(/\bwanna\b/g,'want to').replace(/\bgotta\b/g,'got to').replace(/\bcan't\b|\bcannot\b/g,'cant').replace(/n't\b/g,' not').replace(/'ll\b/g,' will').replace(/[^a-z0-9' ]+/g,' ').trim().split(/\s+/).filter(Boolean);
 const lev=(x,y)=>{const d=Array.from({length:x.length+1},(_,i)=>[i,...Array(y.length).fill(0)]);for(let j=1;j<=y.length;j++)d[0][j]=j;for(let i=1;i<=x.length;i++)for(let j=1;j<=y.length;j++)d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(x[i-1]===y[j-1]?0:1));return d[x.length][y.length]};
 function grade(ok,typed){
- const a=norm(ok),sp=[],miss=[];
+ const a=norm(ok),sp=[],miss=[],idx=[];
  const b=norm(typed).map(w=>{if(a.includes(w))return w;const m=a.find(x=>x.length>=5&&lev(x,w)<=1);if(m){sp.push(w+' → '+m);return m}return w});
  const m=[...Array(a.length+1)].map(()=>Array(b.length+1).fill(0));
  for(let i=a.length-1;i>=0;i--)for(let j=b.length-1;j>=0;j--)m[i][j]=a[i]===b[j]?m[i+1][j+1]+1:Math.max(m[i+1][j],m[i][j+1]);
  let i=0,j=0,h='';
- while(i<a.length){if(j<b.length&&a[i]===b[j]){h+=`<span class="w">${a[i]}</span>`;i++;j++}else if(j<b.length&&m[i][j+1]>=m[i+1][j])j++;else{h+=`<span class="w x">${a[i]}</span>`;miss.push(a[i++])}}
- return {hit:m[0][0],tot:a.length,extra:Math.max(0,b.length-m[0][0]),h,miss,sp};
+ while(i<a.length){if(j<b.length&&a[i]===b[j]){h+=`<span class="w">${a[i]}</span>`;i++;j++}else if(j<b.length&&m[i][j+1]>=m[i+1][j])j++;else{h+=`<span class="w x">${a[i]}</span>`;miss.push(a[i]);idx.push(i);i++}}
+ return {hit:m[0][0],tot:a.length,extra:Math.max(0,b.length-m[0][0]),h,miss,idx,sp};
 }
 const preOf=(segs,s)=>{const p=segs[segs.indexOf(s)-1];return p&&s.a-p.b<3?p.t.split(/\s+/).slice(-4).join(' '):''};
 const cat=t=>ORD.find(k=>C[k].re.test(t))||'weak';
@@ -90,16 +96,18 @@ function gapFrom(segs,src){
 const S=['I was going to ask you for a cup of coffee.','Can you pick it up on your way out?','I missed the last bus last night.','Do you want to come with us?','I can’t make it on Friday.','Check it out and tell me what you think.','We stopped for lunch the next day.','We have got to leave in a minute.','Could you help me with this?','I asked her to stay a little longer.','She’s been waiting a while.','Turn it off and put it away.','What are you going to do this weekend?','Not yet, I’m afraid.','We should tell him now.'];
 
 function audioEngine(a,c,end){
- let id,to;const lo=Math.max(0,c.a-1.5),hi=c.b+.4;
+ let id,to;const lo=Math.max(0,c.a-1.5),hi=c.b+.4,sl=ms=>new Promise(r=>setTimeout(r,ms));
  const clr=()=>{clearInterval(id);clearTimeout(to)},fin=()=>{clr();a.pause();end()};
  const watch=()=>{clr();id=setInterval(()=>{if(a.currentTime>=hi||a.ended)fin()},80);to=setTimeout(fin,(hi-lo)*1000+3000)};
- const go=()=>{try{const p=a.play();if(p&&p.catch)p.catch(fin)}catch(e){fin();return}watch()};
- return {play:()=>{clr();a.pause();a.currentTime=lo;a.playbackRate=1;go()},pause:()=>{clr();a.pause()},resume:()=>{a.currentTime=Math.max(lo,a.currentTime-3);go()}};
+ const wait=(ev,ms)=>new Promise(r=>{const f=()=>r(1);a.addEventListener(ev,f,{once:true});setTimeout(r,ms)});
+ const start=()=>new Promise(res=>{let d=0;const ok=v=>{if(!d){d=1;res(v)}};a.addEventListener('playing',()=>ok(true),{once:true});setTimeout(()=>ok(false),2500);try{const p=a.play();if(p&&p.catch)p.catch(()=>ok(false))}catch(e){ok(false)}});
+ const go=async from=>{clr();a.pause();if(a.readyState<2)await wait('loadeddata',3000);if(Math.abs(a.currentTime-from)>.05){a.currentTime=from;await wait('seeked',800)}a.playbackRate=1;const ok=await start();if(ok)watch();else a.pause();return ok};
+ return {play:()=>go(lo),pause:()=>{clr();a.pause()},resume:()=>go(Math.max(lo,a.currentTime-3))};
 }
 function ttsEngine(c,end){
  const s=window.speechSynthesis;let run=0;
  const play=()=>{const v=s&&s.getVoices().find(v=>/^en[-_](US|GB)/i.test(v.lang));if(!v){alert('No hay voz en inglés disponible todavía. Intenta de nuevo.');end();return}s.cancel();const u=new SpeechSynthesisUtterance(c.t),n=++run;u.voice=v;u.lang=v.lang;u.onend=u.onerror=()=>{if(n===run)end()};s.speak(u)};
- return {play,pause:()=>{run++;s&&s.cancel()},resume:play};
+ return {play:async()=>{play();return true},pause:()=>{run++;s&&s.cancel()},resume:async()=>{play();return true}};
 }
 const AU={};
 async function preload(qq){
@@ -135,36 +143,40 @@ function record(c,hit,tot,miss){
  D.cur.n++;save();
 }
 function show(){
- stop();const qq=D.cur.q,c=qq[D.cur.n];
+ stop();$('main').classList.add('wide');const qq=D.cur.q,c=qq[D.cur.n];
  if(!c){finish();return}
- const gap=c.k==='gap',info=gap?{n:'Completa los huecos',c:'#17806d',tip:'Antes de escuchar, adivina qué tipo de palabra falta (nombre, verbo, número).'}:C[c.k];
+ const gap=c.k==='gap',info=gap?{n:'Completa los huecos',c:'#17806d',tip:'Antes de escuchar, adivina qué tipo de palabra falta (nombre, verbo, número).'}:C[c.k],esc=s=>String(s).replace(/</g,'&lt;');
  const MAX=D.exam?2:5;let left=MAX,intr=2,playing=false,paused=false,done=false,body,keys=[];
  if(gap){const w=c.t.split(/\s+/),pool=w.map((x,i)=>i).filter(i=>/^[a-z]{4,}[.,?!]?$/i.test(w[i])),step=Math.max(1,pool.length/3|0);keys=pool.filter((x,i)=>i%step===1%step).slice(0,3);
-  body=w.map((x,i)=>keys.includes(i)?'<input type="text" class="g" aria-label="hueco" autocapitalize="off" autocorrect="off">':x.replace(/</g,'')).join(' ');keys=keys.map(i=>w[i])}
- else body='<textarea id="t" rows="2" placeholder="Escribe palabra por palabra" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>';
- app.innerHTML=`<progress max="${qq.length}" value="${D.cur.n}"></progress><div class="card"><span class="chip" style="background:${info.c}">${info.n}</span> <small>${D.cur.n+1} de ${qq.length}${D.errs[c.t]?' · repaso':''}</small>${gap?'<p>'+info.tip+'</p>':''}<div class="how"><div><b>1.</b> Toca ▶ y escucha. La frase es corta.</div><div><b>2.</b> ${gap?'Escribe las palabras que faltan.':c.pre?'Escribe lo que oigas <b>después</b> de «…'+c.pre.replace(/</g,'')+'». Lo de antes no lo escribas.':'Escribe todo lo que oigas, aunque no estés seguro.'}</div><div><b>3.</b> Toca Revisar para ver qué te faltó.</div></div><button class="go big" id="play" aria-label="Escuchar">▶</button><div class="row"><small id="left"></small>${D.exam?'<button id="int"></button>':''}</div><div>${body}</div><div class="row"><button class="go" id="check">Revisar</button><button id="end">Terminar ahora</button></div><div id="out" aria-live="polite"></div></div>`;
+  body=w.map((x,i)=>keys.includes(i)?'<input type="text" class="g" aria-label="hueco" autocapitalize="off" autocorrect="off">':esc(x)).join(' ');keys=keys.map(i=>w[i])}
+ else body='<textarea id="t" rows="2" placeholder="Escribe aquí lo que oigas" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>';
+ app.innerHTML=`<progress max="${qq.length}" value="${D.cur.n}"></progress><div class="cols"><div class="card" id="ex"><div class="top"><span><span class="chip" style="background:${info.c}">${info.n}</span> <small>${D.cur.n+1} de ${qq.length}${D.errs[c.t]?' · repaso':''}</small></span><button class="lnk" id="end">Terminar ahora</button></div>${gap?'<p class="how">'+info.tip+'</p>':''}<p class="how">Toca ▶ y ${gap?'completa las palabras que faltan':c.pre?'escribe lo que oigas <b>después</b> de «…'+esc(c.pre)+'» (lo de antes no lo escribas)':'escribe todo lo que oigas'}. Luego toca <b>Revisar</b>.</p><div class="row mid"><button class="go play" id="play" aria-label="Escuchar">▶</button><small id="left"></small>${D.exam?'<button id="int"></button>':''}</div><div id="bd">${body}</div><div class="row" id="rv"><button class="go" id="check">Revisar</button></div></div><div id="out" aria-live="polite"></div></div>`;
  const paint=()=>{$('#left').textContent=done?'Repite las veces que quieras':paused?'Reanudar no gasta escucha':'Escuchas: '+'●'.repeat(left)+'○'.repeat(MAX-left);$('#play').disabled=playing||(!done&&!left&&!paused);if(D.exam){$('#int').textContent=`Me interrumpieron (${intr})`;$('#int').disabled=done||!playing||!intr}};
  const e=c.src==='tts'?ttsEngine(c,()=>{playing=false;paint()}):audioEngine(AU[c.src],c,()=>{playing=false;paint()});
  const cut=()=>{e.pause();playing=false;paused=true;paint()};
  stop=()=>{e.pause();document.onvisibilitychange=null};
  document.onvisibilitychange=()=>{if(document.hidden&&playing&&!done)cut()};
- $('#play').onclick=()=>{playing=true;if(paused){paused=false;e.resume()}else{if(!done)left--;e.play()}paint()};
+ $('#play').onclick=async()=>{const was=paused;playing=true;paused=false;paint();const ok=was?await e.resume():await e.play();
+  if(ok){if(!was&&!done)left--;paint()}else{playing=false;paused=was;paint();$('#left').textContent='No se pudo reproducir. No se gastó tu escucha: toca ▶ otra vez.'}};
  if(D.exam)$('#int').onclick=()=>{intr--;cut()};
  $('#end').onclick=finish;
  $('#check').onclick=()=>{
   const typed=gap?[...document.querySelectorAll('.g')].map(i=>i.value):$('#t').value;
   if(!String(typed).replace(/,/g,'').trim())return;
-  e.pause();playing=paused=false;done=true;$('#check').disabled=true;$('#end').disabled=true;paint();
-  let hit,tot,h,miss=[],sp=[],extra=0;
-  if(gap){tot=keys.length;hit=0;h=keys.map((k,i)=>{const x=norm(k).join(),z=norm(typed[i]).join(),y=x===z||(x.length>=5&&lev(x,z)<=1);if(y)hit++;else miss.push(x);return `<span class="w${y?'':' x'}">${i+1}. ${k.replace(/[.,?!]/g,'')}</span>`}).join('')}
-  else{const g=grade(c.t,typed);({hit,tot,h,miss,sp,extra}=g)}
+  e.pause();playing=paused=false;done=true;paint();$('#bd').style.display='none';$('#rv').style.display='none';
+  const nw=norm(c.t);let hit,tot,h,miss=[],sp=[],extra=0,mi=[];
+  if(gap){tot=keys.length;hit=0;h=keys.map((k,i)=>{const x=norm(k).join(),z=norm(typed[i]).join(),y=x===z||(x.length>=5&&lev(x,z)<=1);if(y)hit++;else{miss.push(x);mi.push(nw.indexOf(x))}return `<span class="w${y?'':' x'}">${i+1}. ${k.replace(/[.,?!]/g,'')}</span>`}).join('')}
+  else{const g=grade(c.t,typed);({hit,tot,h,miss,sp,extra}=g);mi=g.idx}
   record(c,hit,tot,miss);
-  const esc=s=>String(s).replace(/</g,'&lt;'),nw=norm(c.t),fm=miss.length?nw.indexOf(miss[0]):-1,phr=fm<0?'':nw.slice(Math.max(0,fm-1),fm+3).join(' ');
+  const cl=[];[...new Set(mi)].filter(x=>x>=0).sort((a,b)=>a-b).forEach(x=>{const l=cl[cl.length-1];if(l&&x-l[1]<=1)l[1]=x;else cl.push([x,x])});
+  const ex=cl.slice(0,3).map(([s,t])=>nw.slice(Math.max(0,s-1),Math.min(t+2,s+6)).join(' '));
   const yg=x=>`<a class="b" target="_blank" rel="noopener" href="https://youglish.com/pronounce/${q(x)}/english">${esc(x)}</a>`;
-  $('#out').innerHTML=`<hr><div class="score">${Math.floor(100*hit/tot)||0}%</div><small>Verde: lo oíste. Amarillo: lo que te faltó.</small><p>${h}</p>${gap?'':'<p class="soft">Escribiste: «'+esc(typed)+'»</p>'}${sp.length?'<small>Ortografía (contó como bien oído): '+sp.join(', ')+'</small><br>':''}${extra?'<small>Palabras de más: '+extra+' (no restan puntos).</small>':''}${c.pre&&hit/tot<.3&&!gap&&norm(String(typed)).filter(x=>norm(c.pre).includes(x)).length>=2?'<p><b>Parece que escribiste lo que se oye antes.</b> Lo que cuenta es lo que viene después de «…'+esc(c.pre)+'».</p>':''}${miss.length?`<div class="card" style="margin:12px 0"><b>Qué practicar con esto</b><p>Te faltó: <b>${miss.join(', ')}</b>.</p>${gap?'':'<p class="soft">Causa probable: '+info.tip+'</p>'}<p class="soft"><b>YouGlish</b> es un sitio gratis que busca una frase en miles de videos y te deja oírla dicha por personas reales. Escucha varias y compara con lo que escribiste:</p><div class="row">${phr?yg(phr):''}${info.yg?info.yg.map(yg).join(''):''}</div></div>`:'<p><b>Muy bien:</b> la oíste completa.</p>'}<div class="row"><button id="wt">Escuchar otra vez con el texto</button><button class="go" id="next">Siguiente</button></div><details><summary>¿El texto no coincide con lo que oyes?</summary><p class="soft">A veces la transcripción tiene un error. Si es el caso, quita este ejercicio: no contará en tu avance y no volverá a salir.</p><button id="bad">Quitar este ejercicio</button></details>`;
-  $('#wt').onclick=()=>{e.pause();playing=true;e.play();paint()};
-  $('#bad').onclick=()=>{if(D.r[c.k])D.r[c.k].pop();D.s.pop();delete D.errs[c.t];D.bad.push(c.t);save();$('#out').innerHTML='<p><b>Listo.</b> Quité este ejercicio: ya no cuenta en tu avance ni volverá a salir.</p><button class="go" id="n2">Siguiente</button>';$('#n2').onclick=show};
-  $('#next').onclick=show;
+  const lyr=c.t.split(/\s+/).map(w=>miss.includes(norm(w).join(' '))?`<span class="w x">${esc(w)}</span>`:esc(w)).join(' ');
+  $('#out').innerHTML=`<div class="card"><div class="row" style="margin-top:0"><button class="go" id="next">Siguiente</button><button id="wt">Escuchar otra vez</button><button id="wl">Oír con la letra</button></div><div class="score">${Math.floor(100*hit/tot)||0}%</div><small>Verde: lo oíste. Amarillo: lo que te faltó.</small><p>${h}</p><div id="lyr" hidden></div>${gap?'':'<p class="soft">Escribiste: «'+esc(typed)+'»</p>'}${sp.length?'<small>Ortografía (contó como bien oído): '+sp.join(', ')+'</small><br>':''}${extra?'<small>Palabras de más: '+extra+' (no restan puntos).</small>':''}${c.pre&&hit/tot<.3&&!gap&&norm(String(typed)).filter(x=>norm(c.pre).includes(x)).length>=2?'<p><b>Parece que escribiste lo que se oye antes.</b> Lo que cuenta es lo que viene después de «…'+esc(c.pre)+'».</p>':''}${miss.length?`<details open><summary>Qué practicar con esto</summary><p>Te faltó: <b>${miss.join(', ')}</b>.</p>${gap?'':'<p class="soft">Causa probable: '+info.tip+'</p>'}<p class="soft"><b>YouGlish</b> es un sitio gratis que busca una frase en miles de videos y te deja oírla dicha por personas reales.</p>${info.yg?'<p><b>Frases de tus libros</b> (primero estas):</p><div class="row">'+info.yg.map(yg).join('')+'</div>':''}${ex.length?'<p><b>Las partes exactas que fallaste:</b></p><div class="row">'+ex.map(yg).join('')+'</div>':''}</details>`:'<p><b>Muy bien:</b> la oíste completa.</p>'}<details><summary>¿El texto no coincide con lo que oyes?</summary><p class="soft">A veces la transcripción tiene un error. Si es el caso, quita este ejercicio: no contará en tu avance y no volverá a salir.</p><button id="bad">Quitar este ejercicio</button></details></div>`;
+  $('#wt').onclick=()=>{e.pause();playing=true;paint();e.play().then(ok=>{if(!ok){playing=false;paint()}})};
+  $('#wl').onclick=()=>{const l=$('#lyr');l.hidden=false;l.innerHTML=`<p class="lyr">${c.pre?'<span class="soft">…'+esc(c.pre)+'</span> ':''}${lyr}</p>`;$('#wt').click()};
+  $('#bad').onclick=()=>{if(D.r[c.k])D.r[c.k].pop();D.s.pop();delete D.errs[c.t];D.bad.push(c.t);save();$('#out').innerHTML='<div class="card"><p><b>Listo.</b> Quité este ejercicio: ya no cuenta en tu avance ni volverá a salir.</p><button class="go" id="n2">Siguiente</button></div>';$('#n2').onclick=show};
+  $('#next').onclick=show;$('#out').scrollIntoView({block:'nearest'});
  };
  paint();
 }
@@ -296,7 +308,7 @@ async function hoy(){
  if(all)$('#rep').onclick=()=>start(10,{errsOnly:1});$('#ex').onchange=e=>{D.exam=e.target.checked;save()};
 }
 const tabs={hoy,audios,avance,lista};
-function go(t){stop();stop=()=>{};document.onvisibilitychange=null;document.querySelectorAll('nav button').forEach(b=>b.toggleAttribute('aria-current',b.dataset.t===t));tabs[t]()}
+function go(t){$('main').classList.remove('wide');stop();stop=()=>{};document.onvisibilitychange=null;document.querySelectorAll('nav button').forEach(b=>b.toggleAttribute('aria-current',b.dataset.t===t));tabs[t]()}
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>go(b.dataset.t));
 window.speechSynthesis&&speechSynthesis.getVoices();
 go('hoy');
