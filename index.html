@@ -36,6 +36,7 @@ select{width:auto}input.g{width:7.5em;padding:2px 8px;margin:3px}
 progress{width:100%;accent-color:var(--main)}
 li{margin:8px 0}li a{color:var(--main)}
 small,.soft{color:var(--soft)}details{margin-top:12px}summary{cursor:pointer;font-weight:600}
+.how div{margin:6px 0}hr{border:0;border-top:1px solid var(--line);margin:16px 0}
 </style>
 </head>
 <body>
@@ -89,9 +90,11 @@ function gapFrom(segs,src){
 const S=['I was going to ask you for a cup of coffee.','Can you pick it up on your way out?','I missed the last bus last night.','Do you want to come with us?','I can’t make it on Friday.','Check it out and tell me what you think.','We stopped for lunch the next day.','We have got to leave in a minute.','Could you help me with this?','I asked her to stay a little longer.','She’s been waiting a while.','Turn it off and put it away.','What are you going to do this weekend?','Not yet, I’m afraid.','We should tell him now.'];
 
 function audioEngine(a,c,end){
- let id;const lo=Math.max(0,c.a-1.5),hi=c.b+.4;
- const watch=()=>{clearInterval(id);id=setInterval(()=>{if(a.currentTime>=hi||a.ended){clearInterval(id);a.pause();end()}},80)};
- return {play:()=>{a.currentTime=lo;a.playbackRate=1;a.play();watch()},pause:()=>{clearInterval(id);a.pause()},resume:()=>{a.currentTime=Math.max(lo,a.currentTime-3);a.play();watch()}};
+ let id,to;const lo=Math.max(0,c.a-1.5),hi=c.b+.4;
+ const clr=()=>{clearInterval(id);clearTimeout(to)},fin=()=>{clr();a.pause();end()};
+ const watch=()=>{clr();id=setInterval(()=>{if(a.currentTime>=hi||a.ended)fin()},80);to=setTimeout(fin,(hi-lo)*1000+3000)};
+ const go=()=>{try{const p=a.play();if(p&&p.catch)p.catch(fin)}catch(e){fin();return}watch()};
+ return {play:()=>{clr();a.pause();a.currentTime=lo;a.playbackRate=1;go()},pause:()=>{clr();a.pause()},resume:()=>{a.currentTime=Math.max(lo,a.currentTime-3);go()}};
 }
 function ttsEngine(c,end){
  const s=window.speechSynthesis;let run=0;
@@ -139,7 +142,7 @@ function show(){
  if(gap){const w=c.t.split(/\s+/),pool=w.map((x,i)=>i).filter(i=>/^[a-z]{4,}[.,?!]?$/i.test(w[i])),step=Math.max(1,pool.length/3|0);keys=pool.filter((x,i)=>i%step===1%step).slice(0,3);
   body=w.map((x,i)=>keys.includes(i)?'<input type="text" class="g" aria-label="hueco" autocapitalize="off" autocorrect="off">':x.replace(/</g,'')).join(' ');keys=keys.map(i=>w[i])}
  else body='<textarea id="t" rows="2" placeholder="Escribe palabra por palabra" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>';
- app.innerHTML=`<progress max="${qq.length}" value="${D.cur.n}"></progress><div class="card"><span class="chip" style="background:${info.c}">${info.n}</span> <small>${D.cur.n+1} de ${qq.length}${D.errs[c.t]?' · repaso':''}</small>${gap?'<p>'+info.tip+'</p>':''}<p class="soft">${c.pre?'Justo antes se oye: <b>«…'+c.pre.replace(/</g,'')+'»</b>. <b>No lo escribas</b>: escribe lo que viene después.':'Escribe todo lo que oigas.'}</p><button class="go big" id="play" aria-label="Escuchar">▶</button><div class="row"><small id="left"></small>${D.exam?'<button id="int"></button>':''}</div><div>${body}</div><div class="row"><button class="go" id="check">Revisar</button><button id="end">Terminar ahora</button></div><div id="out" aria-live="polite"></div></div>`;
+ app.innerHTML=`<progress max="${qq.length}" value="${D.cur.n}"></progress><div class="card"><span class="chip" style="background:${info.c}">${info.n}</span> <small>${D.cur.n+1} de ${qq.length}${D.errs[c.t]?' · repaso':''}</small>${gap?'<p>'+info.tip+'</p>':''}<div class="how"><div><b>1.</b> Toca ▶ y escucha. La frase es corta.</div><div><b>2.</b> ${gap?'Escribe las palabras que faltan.':c.pre?'Escribe lo que oigas <b>después</b> de «…'+c.pre.replace(/</g,'')+'». Lo de antes no lo escribas.':'Escribe todo lo que oigas, aunque no estés seguro.'}</div><div><b>3.</b> Toca Revisar para ver qué te faltó.</div></div><button class="go big" id="play" aria-label="Escuchar">▶</button><div class="row"><small id="left"></small>${D.exam?'<button id="int"></button>':''}</div><div>${body}</div><div class="row"><button class="go" id="check">Revisar</button><button id="end">Terminar ahora</button></div><div id="out" aria-live="polite"></div></div>`;
  const paint=()=>{$('#left').textContent=done?'Repite las veces que quieras':paused?'Reanudar no gasta escucha':'Escuchas: '+'●'.repeat(left)+'○'.repeat(MAX-left);$('#play').disabled=playing||(!done&&!left&&!paused);if(D.exam){$('#int').textContent=`Me interrumpieron (${intr})`;$('#int').disabled=done||!playing||!intr}};
  const e=c.src==='tts'?ttsEngine(c,()=>{playing=false;paint()}):audioEngine(AU[c.src],c,()=>{playing=false;paint()});
  const cut=()=>{e.pause();playing=false;paused=true;paint()};
@@ -156,9 +159,11 @@ function show(){
   if(gap){tot=keys.length;hit=0;h=keys.map((k,i)=>{const x=norm(k).join(),z=norm(typed[i]).join(),y=x===z||(x.length>=5&&lev(x,z)<=1);if(y)hit++;else miss.push(x);return `<span class="w${y?'':' x'}">${i+1}. ${k.replace(/[.,?!]/g,'')}</span>`}).join('')}
   else{const g=grade(c.t,typed);({hit,tot,h,miss,sp,extra}=g)}
   record(c,hit,tot,miss);
-  $('#out').innerHTML=`<div class="score">${Math.floor(100*hit/tot)||0}%</div><p>${h}</p>${sp.length?'<small>Ortografía (contó como bien oído): '+sp.join(', ')+'</small><br>':''}${extra?'<small>Palabras de más: '+extra+' (no restan puntos).</small>':''}${c.pre&&hit/tot<.3&&!gap&&norm(String(typed)).filter(x=>norm(c.pre).includes(x)).length>=2?'<p><b>Parece que escribiste lo que se oye antes.</b> Lo que cuenta es lo que viene después de «…'+c.pre.replace(/</g,'')+'».</p>':''}<p><small>${info.tip}</small></p><p><small>Ahora escucha con el texto delante y atento a lo amarillo.</small></p><div class="row"><button id="wt">Escuchar con el texto</button><button id="bad">Esto está mal</button><button class="go" id="next">Siguiente</button></div>`;
-  $('#wt').onclick=()=>{playing=true;e.play();paint()};
-  $('#bad').onclick=ev=>{D.r[c.k].pop();D.s.pop();delete D.errs[c.t];D.bad.push(c.t);save();ev.target.disabled=true};
+  const esc=s=>String(s).replace(/</g,'&lt;'),nw=norm(c.t),fm=miss.length?nw.indexOf(miss[0]):-1,phr=fm<0?'':nw.slice(Math.max(0,fm-1),fm+3).join(' ');
+  const yg=x=>`<a class="b" target="_blank" rel="noopener" href="https://youglish.com/pronounce/${q(x)}/english">${esc(x)}</a>`;
+  $('#out').innerHTML=`<hr><div class="score">${Math.floor(100*hit/tot)||0}%</div><small>Verde: lo oíste. Amarillo: lo que te faltó.</small><p>${h}</p>${gap?'':'<p class="soft">Escribiste: «'+esc(typed)+'»</p>'}${sp.length?'<small>Ortografía (contó como bien oído): '+sp.join(', ')+'</small><br>':''}${extra?'<small>Palabras de más: '+extra+' (no restan puntos).</small>':''}${c.pre&&hit/tot<.3&&!gap&&norm(String(typed)).filter(x=>norm(c.pre).includes(x)).length>=2?'<p><b>Parece que escribiste lo que se oye antes.</b> Lo que cuenta es lo que viene después de «…'+esc(c.pre)+'».</p>':''}${miss.length?`<div class="card" style="margin:12px 0"><b>Qué practicar con esto</b><p>Te faltó: <b>${miss.join(', ')}</b>.</p>${gap?'':'<p class="soft">Causa probable: '+info.tip+'</p>'}<p class="soft"><b>YouGlish</b> es un sitio gratis que busca una frase en miles de videos y te deja oírla dicha por personas reales. Escucha varias y compara con lo que escribiste:</p><div class="row">${phr?yg(phr):''}${info.yg?info.yg.map(yg).join(''):''}</div></div>`:'<p><b>Muy bien:</b> la oíste completa.</p>'}<div class="row"><button id="wt">Escuchar otra vez con el texto</button><button class="go" id="next">Siguiente</button></div><details><summary>¿El texto no coincide con lo que oyes?</summary><p class="soft">A veces la transcripción tiene un error. Si es el caso, quita este ejercicio: no contará en tu avance y no volverá a salir.</p><button id="bad">Quitar este ejercicio</button></details>`;
+  $('#wt').onclick=()=>{e.pause();playing=true;e.play();paint()};
+  $('#bad').onclick=()=>{if(D.r[c.k])D.r[c.k].pop();D.s.pop();delete D.errs[c.t];D.bad.push(c.t);save();$('#out').innerHTML='<p><b>Listo.</b> Quité este ejercicio: ya no cuenta en tu avance ni volverá a salir.</p><button class="go" id="n2">Siguiente</button>';$('#n2').onclick=show};
   $('#next').onclick=show;
  };
  paint();
