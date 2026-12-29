@@ -50,11 +50,14 @@ button,a.b{border-radius:12px}button.go{box-shadow:0 2px 6px rgba(37,99,235,.25)
 nav{box-shadow:0 -4px 20px rgba(16,24,40,.06);flex-wrap:wrap}nav button{border-radius:14px;font-size:.78rem;line-height:1.3;padding:8px 2px}
 header h1{font-size:1.4rem}.ic{font-size:1.4rem;flex:none;width:34px;text-align:center}
 .chip{border-radius:20px}summary{padding:4px 0}
+.bar{height:14px;background:var(--line);border-radius:10px;overflow:hidden;margin:6px 0}.bar div{height:100%;background:linear-gradient(90deg,#60a5fa,#2563eb)}
+.dx{background:#fff7e0;border:1px solid #f3d98b;border-radius:14px;padding:4px 14px;margin:12px 0}.dx h3{margin:.6em 0 .2em}
+input.ex{width:11ch;padding:4px 6px;margin:2px 4px;border-bottom:2px solid var(--main);border-radius:6px}.bn{font-weight:700;color:var(--main)}.para{line-height:2.4}
 </style>
 </head>
 <body>
 <main>
-<header><h1>👂 Oído fino</h1><span>Entrenador de listening · versión 13</span></header>
+<header><h1>👂 Oído fino</h1><span>Entrenador de listening · versión 14</span></header>
 <div id="app"></div>
 </main>
 <nav><button data-t="hoy">🏠<br>Inicio</button><button data-t="audios">🎧<br>Mis audios</button><button data-t="avance">📈<br>Progreso</button><button data-t="guia">📖<br>Guía</button><button data-t="lista">💡<br>Ideas</button></nav>
@@ -113,10 +116,11 @@ function grade(ok,typed){
  const b=norm(typed).map(w=>{if(a.includes(w))return w;const m=a.find(x=>near(x,w));if(m){sp.push(w+' → '+m);return m}return w});
  const m=[...Array(a.length+1)].map(()=>Array(b.length+1).fill(0));
  for(let i=a.length-1;i>=0;i--)for(let j=b.length-1;j>=0;j--)m[i][j]=a[i]===b[j]?m[i+1][j+1]+1:Math.max(m[i+1][j],m[i][j+1]);
- let i=0,j=0,h='';
- while(i<a.length){if(j<b.length&&a[i]===b[j]){h+=`<span class="w">${a[i]}</span>`;i++;j++}else if(j<b.length&&m[i][j+1]>=m[i+1][j])j++;else{h+=`<span class="w x">${a[i]}</span>`;miss.push(a[i]);idx.push(i);i++}}
+ let i=0,j=0,h='';const mt=[];
+ while(i<a.length){if(j<b.length&&a[i]===b[j]){h+=`<span class="w">${a[i]}</span>`;mt.push([i,j]);i++;j++}else if(j<b.length&&m[i][j+1]>=m[i+1][j])j++;else{h+=`<span class="w x">${a[i]}</span>`;miss.push(a[i]);idx.push(i);i++}}
+ const gaps=[];let pi=-1,pj=-1;[...mt,[a.length,b.length]].forEach(([ci,cj])=>{const T=[],U=[];for(let x=pi+1;x<ci;x++)T.push(x);for(let y=pj+1;y<cj;y++)U.push(b[y]);if(T.length)gaps.push({T,U});pi=ci;pj=cj});
  const ng=w=>w==='not'||w==='no'||w==='never',xn=Math.max(0,b.filter(ng).length-a.filter(ng).length);
- return {hit:m[0][0],tot:a.length+xn,extra:Math.max(0,b.length-m[0][0]-xn),h,miss,idx,sp,xn};
+ return {hit:m[0][0],tot:a.length+xn,extra:Math.max(0,b.length-m[0][0]-xn),h,miss,idx,sp,xn,gaps};
 }
 const preOf=(segs,s)=>{const p=segs[segs.indexOf(s)-1];return p&&s.a-p.b<3?p.t.split(/\s+/).slice(-4).join(' '):''};
 const cat=t=>ORD.find(k=>C[k].re.test(t))||'none';
@@ -165,7 +169,7 @@ async function build(n,o){
  let libs=[];try{libs=await tx('readonly',s=>s.getAll())}catch(e){}
  if(o.lib)libs=libs.filter(l=>l.id===o.lib);
  let pool=[];libs.forEach(l=>{const mt=((l.sp==null?1:l.sp)*.8)+((l.vc||0)*.4);pool.push(...cutsFrom(l.segs,l.id,Math.ceil(n/libs.length)+3).map(x=>({...x,m:mt,sg:l.sp===3})));const g=gapFrom(l.segs,l.id);if(g)pool.push(g)});
- pool=sh(pool.filter(c=>!D.errs[c.t]));
+ pool=sh(pool.filter(c=>!D.errs[c.t]&&!(D.seen||{})[c.t]));
  if(o.tts)pool.push(...sh(S).filter(t=>!D.errs[t]&&!D.bad.includes(t)).map(t=>({t,k:cat(t),src:'tts'})));
  const need=n-due.length,rec=Object.values(D.r).flat().slice(-30),acc=rec.length>=5?rec.reduce((s,x)=>s+x[0],0)/rec.reduce((s,x)=>s+x[1],0):.4,f=acc<.5?.5:acc<.75?.75:1;
  let srt=[...pool].sort((a,b)=>dif(a)-dif(b));srt=srt.slice(0,Math.max(need,Math.ceil(srt.length*f)));
@@ -175,13 +179,16 @@ let stop=()=>{};
 async function start(n,o={}){
  app.innerHTML='<div class="card">Preparando ejercicios…</div>';
  const qq=await preload(await build(n,o));
- if(!qq.length){app.innerHTML='<div class="card"><p>Todavía no hay ejercicios. Agrega un audio en «Mis audios».</p></div>';return}
+ if(!qq.length){app.innerHTML='<div class="card"><p>Ya no quedan frases nuevas en tus audios (o todavía no agregaste uno). Agrega otro audio en «Mis audios»; en Inicio te sugiero cuáles. Repetir las mismas frases te haría contestar de memoria.</p></div>';return}
  D.cur={q:qq,n:0};D.s=[];save();show();
 }
 async function resume(){D.cur.q=await preload(D.cur.q);show()}
 function record(c,hit,tot,miss){
  const e=D.errs[c.t],now=Date.now();
- (e?(D.rv[c.k]=D.rv[c.k]||[]):(D.r[c.k]=D.r[c.k]||[])).push(e?[hit,tot,now]:[hit,tot]);D.s.push({k:c.k,hit,tot,miss});
+ (e?(D.rv[c.k]=D.rv[c.k]||[]):(D.r[c.k]=D.r[c.k]||[])).push([hit,tot,now]);
+ if(!e){(D.log=D.log||[]).push([now,hit,tot]);if(D.log.length>300)D.log.shift()}
+ D.seen=D.seen||{};D.seen[c.t]=1;const dk=new Date().setHours(0,0,0,0);D.days=D.days||[];if(!D.days.includes(dk))D.days.push(dk);
+D.s.push({k:c.k,hit,tot,miss});
  if(hit<tot)D.errs[c.t]={...c,box:1,due:now+INT[0]*DAY};
  else if(e&&now>=e.due){if(e.box>=4){delete D.errs[c.t];D.done=(D.done||0)+1}else{e.box++;e.due=now+INT[e.box-1]*DAY}}
  D.cur.n++;save();
@@ -191,7 +198,7 @@ function show(){
  if(!c){finish();return}
  const gap=c.k==='gap',info=gap?{n:'Completa los huecos',c:'#17806d',tip:'Antes de escuchar, adivina qué tipo de palabra falta (nombre, verbo, número).'}:C[c.k],esc=s=>String(s).replace(/</g,'&lt;');
  const MAX=D.exam?2:5,slots=!gap&&!D.free;let left=MAX,intr=2,playing=false,paused=false,done=false,body,keys=[];
- const win=slots?winOf(c):null,W=wmap(c.t),tgt=slots?win.map(i=>W[i].w).join(' '):c.t,map=slots?win.flatMap(i=>Array.from({length:W[i].k},(_,j)=>W[i].s+j)):[];
+ const win=slots?winOf(c):null,W=wmap(c.t),tgt=slots?win.map(i=>W[i].w).join(' '):c.t,map=slots?win.flatMap(i=>Array.from({length:W[i].k},(_,j)=>W[i].s+j)):Array.from({length:norm(c.t).length},(_,i)=>i);
  if(gap){const w=c.t.split(/\s+/),pool=w.map((x,i)=>i).filter(i=>/^[a-z]{4,}[.,?!]?$/i.test(w[i])),step=Math.max(1,pool.length/3|0);keys=pool.filter((x,i)=>i%step===1%step).slice(0,3);
   body=w.map((x,i)=>keys.includes(i)?'<input type="text" class="g" aria-label="hueco" autocapitalize="off" autocorrect="off">':esc(x)).join(' ');keys=keys.map(i=>w[i])}
  else body=(slots?`<p class="slots">${c.pre?'<span class="soft">…'+esc(c.pre)+'</span> ':''}${slotsHtml(c,win)}</p>`:'<textarea id="t" rows="2" placeholder="Escribe aquí lo que oigas" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>')+'<small class="soft">Es de escuchar, no de escribir perfecto: no importan mayúsculas, puntuación ni errores pequeños de ortografía.</small>';
@@ -209,20 +216,23 @@ function show(){
   const typed=gap?[...document.querySelectorAll('.g')].map(i=>i.value):slots?slotsVal($('#bd')):$('#t').value;
   if(!String(typed).replace(/,/g,'').trim())return;
   e.pause();playing=paused=false;done=true;paint();$('#bd').style.display='none';$('#rv').style.display='none';
-  const nw=norm(c.t);let hit,tot,h,miss=[],sp=[],extra=0,mi=[];
+  const nw=norm(c.t);let hit,tot,h,miss=[],sp=[],extra=0,mi=[],dxs=[];
   if(gap){tot=keys.length;hit=0;h=keys.map((k,i)=>{const x=norm(k).join(),z=norm(typed[i]).join(),y=near(x,z);if(y)hit++;else{miss.push(x);mi.push(nw.indexOf(x))}return `<span class="w${y?'':' x'}">${i+1}. ${k.replace(/[.,?!]/g,'')}</span>`}).join('')}
-  else{const g=grade(tgt,typed);({hit,tot,h,miss,sp,extra}=g);mi=g.idx.map(x=>map[x])}
-  const wasRev=!!D.errs[c.t];record(c,hit,tot,miss);
+  else{const g=grade(tgt,typed);({hit,tot,h,miss,sp,extra}=g);mi=g.idx.map(x=>map[x]);dxs=g.gaps.map(gp=>dxOf(gp,nw,W,map))}
+  const wasRev=!!D.errs[c.t];record(c,hit,tot,miss);dxs.forEach(d=>{D.dx=D.dx||{};D.dx[d.type]=(D.dx[d.type]||0)+1});save();
   const cl=[];[...new Set(mi)].filter(x=>x>=0).sort((a,b)=>a-b).forEach(x=>{const l=cl[cl.length-1];if(l&&x-l[1]<=1)l[1]=x;else cl.push([x,x])});
   const ex=cl.slice(0,3).map(([s,t])=>nw.slice(Math.max(0,s-1),Math.min(t+2,s+6)).join(' '));
   const yg=x=>`<a class="b" target="_blank" rel="noopener" href="https://youglish.com/pronounce/${q(x)}/english">${esc(x)}</a>`;
   const lyr=hl(c.t,mi);
-  const ctx=gap?'':W.slice(Math.max(0,Math.min(...win)-1),Math.min(W.length,Math.max(...win)+2)).map(o=>o.w).join(' ');
+  const ctx=gap?'':(slots?W.slice(Math.max(0,Math.min(...win)-1),Math.min(W.length,Math.max(...win)+2)).map(o=>o.w).join(' '):c.t);
   const phs=gap?[]:ORD.filter(k=>C[k].re.test(ctx)).slice(0,3);
   const sgn=c.sg?'<p class="soft">🎤 Es una canción. Según <i>Singing and Communicating in English</i>, al cantar el ritmo se estira y las consonantes se mueven a la sílaba siguiente; ni los cantantes entrenados buscan más de 90 a 95% de claridad. Algunas líneas serán difíciles aunque conozcas los fenómenos.</p>':'';
-  const diag=gap?'':sgn+(phs.length?'<p class="soft">Fenómenos probables en estas palabras (según las reglas de tus libros):<br>'+phs.map(k=>'<b>'+C[k].n+'</b>: '+C[k].tip).join('<br>')+'</p>':'<p class="soft"><b>En estas palabras no aplica ninguno de los fenómenos de tus libros.</b> Entonces la dificultad probablemente es otra: una palabra que no conocías, la melodía o el ritmo al cantar, o el volumen de la música. No voy a inventarte una causa.</p>');
+  const diag=gap?'':sgn+(phs.length?'<p class="soft">Fenómenos de tus libros que podrían estar en juego en esas palabras:<br>'+phs.map(k=>'<b>'+C[k].n+'</b>: '+C[k].tip).join('<br>')+'</p>':'<p class="soft"><b>En estas palabras no aplica ninguno de los fenómenos de tus libros.</b> Entonces la dificultad probablemente es otra: una palabra que no conocías, la melodía o el ritmo al cantar, o el volumen de la música. No voy a inventarte una causa.</p>');
+  const dxHtml=dxs.length?'<div class="dx"><h3>🎯 Tu error, específicamente</h3>'+dxs.slice(0,4).map(d=>'<p>'+d.msg.replace(/</g,'&lt;')+'</p>').join('')+'</div>':'';
+  const sphr=ex[0]||tgt;
+  const elsa=miss.length?`<details><summary>🗣️ Practicar en ELSA Speak (opcional)</summary><p class="soft">ELSA Speak entrena tu <b>pronunciación</b>, no tu oído; decir bien un sonido ayuda a reconocerlo. Tiene versión gratis con límites, y no sé qué tanto permita la tuya.</p><ol><li>Di en voz alta 3 veces (lento, normal y rápido): <b>«${esc(sphr)}»</b></li><li>Palabras para practicar: <b>${esc([...new Set(miss)].join(', '))}</b></li><li>Sonido a vigilar: <b>${ELH[(dxs[0]||{type:'otro'}).type]}</b></li><li>En ELSA, si tu versión deja crear sets o practicar palabras sueltas, agrégalas; si no, busca la lección de ese sonido.</li></ol></details>`:'';
   const bk=phs.length?'<p><b>Frases de tus libros</b> (primero estas):</p><div class="row">'+phs.flatMap(k=>C[k].yg.slice(0,2)).map(yg).join('')+'</div>':'';
-  $('#out').innerHTML=`<div class="card"><div class="row" style="margin-top:0"><button class="go" id="next">Siguiente</button><button id="wt">Escuchar otra vez</button><button id="wl">Repasar con la letra</button></div><div class="score">${Math.floor(100*hit/tot)||0}%</div><small>Verde: lo oíste. Amarillo: lo que te faltó.</small><p>${h}</p>${slots&&win.length<W.length?'<p class="soft">Frase completa: '+lyr+'</p>':''}<div id="lyr" hidden></div>${gap?'':'<p class="soft">Escribiste: «'+esc(typed)+'»</p>'}${sp.length?'<small>Ortografía (contó como bien oído): '+sp.join(', ')+'</small><br>':''}${extra?'<small>Palabras de más: '+extra+' (no restan puntos).</small>':''}${c.pre&&hit/tot<.3&&!gap&&norm(String(typed)).filter(x=>norm(c.pre).includes(x)).length>=2?'<p><b>Parece que escribiste lo que se oye antes.</b> Lo que cuenta es lo que viene después de «…'+esc(c.pre)+'».</p>':''}${miss.length?`<details open><summary>Qué practicar con esto</summary><p>Te faltó: <b>${miss.join(', ')}</b>.</p>${diag}<p class="soft"><b>YouGlish</b> es un sitio gratis que busca una frase en miles de videos y te deja oírla dicha por personas reales.</p>${bk}${ex.length?'<p><b>Las partes exactas que fallaste:</b></p><div class="row">'+ex.map(yg).join('')+'</div>':''}</details>`:'<p><b>Muy bien:</b> la oíste completa.</p>'}${miss.length?'<p><b>¿Por qué crees que no lo entendiste?</b></p><div class="row" id="cz">'+CZ.map((t,i)=>'<button data-i="'+i+'">'+t+'</button>').join('')+'</div><div id="vkm"></div>':''}<details><summary>¿El texto no coincide con lo que oyes?</summary><p class="soft">A veces la transcripción tiene un error. Si es el caso, quita este ejercicio: no contará en tu avance y no volverá a salir.</p><button id="bad">Quitar este ejercicio</button></details></div>`;
+  $('#out').innerHTML=`<div class="card"><div class="row" style="margin-top:0"><button class="go" id="next">Siguiente</button><button id="wt">Escuchar otra vez</button><button id="wl">Repasar con la letra</button></div><div class="score">${Math.floor(100*hit/tot)||0}%</div><small>Verde: lo oíste. Amarillo: lo que te faltó.</small><p>${h}</p>${slots&&win.length<W.length?'<p class="soft">Frase completa: '+lyr+'</p>':''}<div id="lyr" hidden></div>${gap?'':'<p class="soft">Escribiste: «'+esc(typed)+'»</p>'}${sp.length?'<small>Ortografía (contó como bien oído): '+sp.join(', ')+'</small><br>':''}${extra?'<small>Palabras de más: '+extra+' (no restan puntos).</small>':''}${c.pre&&hit/tot<.3&&!gap&&norm(String(typed)).filter(x=>norm(c.pre).includes(x)).length>=2?'<p><b>Parece que escribiste lo que se oye antes.</b> Lo que cuenta es lo que viene después de «…'+esc(c.pre)+'».</p>':''}${miss.length?`<details open><summary>Qué practicar con esto</summary><p>Te faltó: <b>${miss.join(', ')}</b>.</p>${dxHtml}${diag}<p class="soft"><b>YouGlish</b> es un sitio gratis que busca una frase en miles de videos y te deja oírla dicha por personas reales.</p>${bk}${elsa}${ex.length?'<p><b>Las partes exactas que fallaste:</b></p><div class="row">'+ex.map(yg).join('')+'</div>':''}</details>`:'<p><b>Muy bien:</b> la oíste completa.</p>'}${miss.length?'<p><b>¿Conocías las palabras que fallaste?</b></p><p class="soft"><small>Si no las conocías, no cuenta como error de oído y las guardo en tu lista de vocabulario.</small></p><div class="row"><button id="vk1">Sí, las conocía</button><button id="vk0">No conocía alguna</button></div><div id="vkm"></div>':''}<details><summary>¿El texto no coincide con lo que oyes?</summary><p class="soft">A veces la transcripción tiene un error. Si es el caso, quita este ejercicio: no contará en tu avance y no volverá a salir.</p><button id="bad">Quitar este ejercicio</button></details></div>`;
   $('#wt').onclick=()=>{e.pause();playing=true;paint();e.play().then(ok=>{if(!ok){playing=false;paint()}})};
   const focus=()=>{
   const ov=document.createElement('div');ov.className='ov';let n=0;
@@ -246,9 +256,8 @@ function show(){
 
   $('#wl').onclick=focus;
   $('#bad').onclick=()=>{const ar=wasRev?D.rv[c.k]:D.r[c.k];if(ar)ar.pop();D.s.pop();delete D.errs[c.t];D.bad.push(c.t);save();$('#out').innerHTML='<div class="card"><p><b>Listo.</b> Quité este ejercicio: ya no cuenta en tu avance ni volverá a salir.</p><button class="go" id="n2">Siguiente</button></div>';$('#n2').onclick=show};
-  [...document.querySelectorAll('#cz button')].forEach(b=>b.onclick=()=>{const i=+b.dataset.i;[...document.querySelectorAll('#cz button')].forEach(x=>x.disabled=true);D.cz=D.cz||{};D.cz[i]=(D.cz[i]||0)+1;const L=D.s[D.s.length-1];if(L)L.cz=i;
-   if(i===5){const ar=wasRev?D.rv[c.k]:D.r[c.k];if(ar)ar.pop();if(L)L.k='vocab';D.vocab=[...new Set([...(D.vocab||[]),...miss])]}
-   save();$('#vkm').innerHTML='<small class="soft">Anotado: '+CZ[i]+'. '+CZA[i]+'</small>'});
+  if($('#vk1')){$('#vk1').onclick=()=>{$('#vk1').disabled=$('#vk0').disabled=true;$('#vkm').innerHTML='<small class="soft">Anotado: fue un fallo de oído, y ese sí cuenta para tu avance.</small>'};
+  $('#vk0').onclick=()=>{$('#vk1').disabled=$('#vk0').disabled=true;const ar=wasRev?D.rv[c.k]:D.r[c.k];if(ar)ar.pop();const L=D.s[D.s.length-1];if(L)L.k='vocab';D.vocab=[...new Set([...(D.vocab||[]),...miss])];save();$('#vkm').innerHTML='<small class="soft">Anotado: son palabras nuevas, no un problema de oído. Quedaron en tu lista de vocabulario (en Progreso).</small>'}}
   $('#next').onclick=show;$('#out').scrollIntoView({block:'nearest'});
  };
  if(slots)wireSlots($('#bd'));paint();
@@ -323,8 +332,8 @@ async function audios(){
   catch(e){st('No se guardó: '+e);ev.target.disabled=false}};
  $('#sy').onclick=()=>{const f=$('#bf').files[0],L=lyricLines($('#bt').value);if(!f||L.length<5){st('Elige el audio y pega la letra (al menos 5 líneas).');return}sync(f,L)};
  try{const all=await tx('readonly',s=>s.getAll()),box=$('#bl');if(!box)return;
-  all.forEach(it=>{const d=document.createElement('div');d.className='card';d.innerHTML='<b></b><br><small></small><div class="row"><button class="go">Practicar este audio</button><button>Unir columnas</button><button>Borrar</button></div>';d.querySelector('b').textContent=it.name;d.querySelector('small').textContent=(it.own?'Con tu texto':'Transcripción automática')+' · '+speedLabel(it.segs);
-   const [p,m,del]=d.querySelectorAll('button');p.onclick=()=>start(8,{lib:it.id});m.onclick=()=>match(it.segs,new Audio(URL.createObjectURL(it.blob)));
+  all.forEach(it=>{const d=document.createElement('div');d.className='card';d.innerHTML='<b></b><br><small></small><div class="row"><button class="go">Practicar este audio</button><button>Unir columnas</button><button>📝 Simulacro</button><button>Borrar</button></div>';d.querySelector('b').textContent=it.name;d.querySelector('small').textContent=(it.own?'Con tu texto':'Transcripción automática')+' · '+speedLabel(it.segs);
+   const [p,m,sm,del]=d.querySelectorAll('button');sm.onclick=simSetup;p.onclick=()=>start(8,{lib:it.id});m.onclick=()=>match(it.segs,new Audio(URL.createObjectURL(it.blob)));
    del.onclick=async()=>{if(del.textContent==='Borrar'){del.textContent='¿Seguro? Toca otra vez';return}await tx('readwrite',s=>s.delete(it.id));d.remove()};box.append(d)})}
  catch(e){st('Este navegador no permite guardar audios aquí.')}
 }
@@ -348,11 +357,11 @@ function lista(){
 }
 function avance(){
  const ks=Object.keys(C).filter(k=>k!=='none').sort((a,b)=>C[a].lv-C[b].lv),bx=[1,2,3,4].map(b=>Object.values(D.errs).filter(e=>e.box===b).length);
- const rows=ks.map(k=>{const r=D.r[k]||[],p=pct(k),days=new Set((D.rv[k]||[]).filter(x=>x[0]>=x[1]).map(x=>new Date(x[2]).toDateString())).size,
+ const rows=ks.map(k=>{const r=D.r[k]||[],p=pct(k),days=new Set((D.r[k]||[]).filter(x=>x[2]).map(x=>new Date(x[2]).toDateString())).size,
   st=r.length>=10&&p>=90&&days>=3?'Dominado (provisional)':r.length>=5&&p>=75?'Avanzando':r.length?'En práctica':'Sin medir';
   return `<tr><td>${C[k].n}<br><small>Nivel ${C[k].lv}</small></td><td>${r.length}</td><td>${p==null?'–':p+'%'}</td><td>${days}</td><td>${st}</td></tr>`}).join('');
  const rt=Object.values(D.rt).flat(),av=i=>Math.floor(rt.reduce((s,x)=>s+x[i],0)/rt.length);
- app.innerHTML=`<div class="card"><b>Qué esperar:</b> <span class="soft">según tus libros (Field), un estudiante B2 reconoce alrededor del 25% de las palabras de un audio real rápido; el resto lo adivina por contexto. Ver 20 o 30% en audios auténticos no es raro. Verifica la cifra en el libro antes de darla por segura.</span></div><div class="card"><h2>Avance por fenómeno</h2><table><tr><th>Fenómeno</th><th>Frases nuevas</th><th>Acierto</th><th>Días con repaso acertado</th><th>Estado</th></tr>${rows}</table><p class="soft"><small>El acierto cuenta solo tu <b>primer intento</b> en frases nuevas (últimos 20). «Dominado» es un criterio provisional mío, porque tus libros no dan cifra: 10 o más frases nuevas con 90% o más, y repasos acertados en 3 días distintos.</small></p>${rt.length?`<p class="soft"><small>Repaso con la letra: en ${rt.length} frases pasaste de ${av(0)}% a ${av(1)}%. Eso mide memoria inmediata y no cuenta como dominio.</small></p>`:''}</div>${causasCard()}<div class="card"><h2>Banco de fallos</h2><p>Caja 1 (mañana): ${bx[0]}. Caja 2 (3 días): ${bx[1]}. Caja 3 (7 días): ${bx[2]}. Caja 4 (30 días): ${bx[3]}.<br>Dominados: ${D.done||0}.</p><small>Un fallo sube de caja solo si lo aciertas cuando ya toca repasarlo.</small></div>${(D.vocab||[]).length?'<div class="card"><h2>Palabras por aprender</h2><p>'+D.vocab.join(', ')+'</p><small class="soft">Las marcaste como desconocidas. Búscalas en un diccionario y llévalas a tus tarjetas.</small></div>':''}`;
+ app.innerHTML=`<div class="card"><b>Qué esperar:</b> <span class="soft">según tus libros (Field), un estudiante B2 reconoce alrededor del 25% de las palabras de un audio real rápido; el resto lo adivina por contexto. Ver 20 o 30% en audios auténticos no es raro. Verifica la cifra en el libro antes de darla por segura.</span></div><div class="card"><h2>Avance por fenómeno</h2><table><tr><th>Fenómeno</th><th>Frases nuevas</th><th>Acierto</th><th>Días distintos</th><th>Estado</th></tr>${rows}</table><p class="soft"><small>El acierto cuenta solo tu <b>primer intento</b> en frases nuevas (últimos 20). «Dominado» es un criterio provisional mío, porque tus libros no dan cifra: 10 o más frases nuevas con 90% o más, practicadas en 3 días distintos. Cuenta solo frases nuevas, para que no pese la memoria.</small></p>${rt.length?`<p class="soft"><small>Repaso con la letra: en ${rt.length} frases pasaste de ${av(0)}% a ${av(1)}%. Eso mide memoria inmediata y no cuenta como dominio.</small></p>`:''}</div>${dxCard()}${exCard()}<div class="card"><h2>Banco de fallos</h2><p>Caja 1 (mañana): ${bx[0]}. Caja 2 (3 días): ${bx[1]}. Caja 3 (7 días): ${bx[2]}. Caja 4 (30 días): ${bx[3]}.<br>Dominados: ${D.done||0}.</p><small>Un fallo sube de caja solo si lo aciertas cuando ya toca repasarlo.</small></div>${(D.vocab||[]).length?'<div class="card"><h2>Palabras por aprender</h2><p>'+D.vocab.join(', ')+'</p><small class="soft">Las marcaste como desconocidas. Búscalas en un diccionario y llévalas a tus tarjetas.</small></div>':''}`;
 }
 const FMT=`<table><tr><th>Qué subes</th><th>¿Sirve?</th></tr>
 <tr><td>Audio: MP3, M4A, WAV, OGG, AAC</td><td>Sí</td></tr>
@@ -363,6 +372,7 @@ const FMT=`<table><tr><th>Qué subes</th><th>¿Sirve?</th></tr>
 <tr><td>Transcripción <b>sin tiempos</b></td><td>Solo si el programa logra transcribir el audio; con música suele fallar</td></tr></table>`;
 async function hoy(){
  let n=0;try{n=await tx('readonly',s=>s.count())}catch(e){}
+ let nv=0;try{(await tx('readonly',s=>s.getAll())).forEach(l=>{nv+=cutsFrom(l.segs,l.id,999).filter(x=>!(D.seen||{})[x.t]&&!D.errs[x.t]).length})}catch(e){}INFO={n,nuevas:nv};
  const all=Object.keys(D.errs).length,due=Object.values(D.errs).filter(e=>e.due<=Date.now()).length,cur=D.cur&&D.cur.n<D.cur.q.length;
  const w=Object.keys(C).filter(k=>k!=='none'&&pct(k)!=null).sort((a,b)=>pct(a)-pct(b))[0];
  if(!n&&!all&&!cur){
@@ -381,7 +391,7 @@ async function hoy(){
  <button class="go opt" id="s60">Larga: 1 hora<small>50 ejercicios, con descansos entre uno y otro</small></button>
  ${all?`<button class="opt" id="rep">Repetir mis fallos<small>${all} en tu banco, ${due} les toca repaso hoy</small></button>`:''}</div>
  ${w?`<div class="card"><b>Lo que más te cuesta ahora:</b> ${C[w].n} (${pct(w)}%)</div>`:''}
- <div class="card"><label><input type="checkbox" id="ex" ${D.exam?'checked':''}> Modo examen: solo 2 escuchas</label><br><label>Tamaño del hueco: <select id="wn"><option value="3">3 palabras (recomendado para empezar)</option><option value="5">5 palabras</option><option value="7">7 palabras (una cláusula)</option><option value="0">Frase completa</option></select></label><br><label>Tipo de ejercicio: <select id="md"><option value="chunk">Trozo donde está el fenómeno (recomendado)</option><option value="weak">Solo palabras cortas que se reducen</option><option value="key">Solo palabras fuertes (más fácil)</option></select></label><br><label><input type="checkbox" id="fr" ${D.free?'checked':''}> Escribir sin huecos (más difícil)</label><details><summary>Cómo funciona</summary><p class="soft">Sin modo examen puedes escuchar cada frase hasta 5 veces. El texto aparece al final, y ahí puedes volver a escuchar con el texto. Puedes parar cuando quieras con «Terminar ahora» y ver tu resumen. Los fallos vuelven a salir a 1, 3, 7 y 30 días.</p></details></div>`;
+ <div class="card"><label><input type="checkbox" id="ex" ${D.exam?'checked':''}> 2 escuchas por frase (estilo examen)</label><br><label>Tamaño del hueco: <select id="wn"><option value="3">3 palabras (recomendado para empezar)</option><option value="5">5 palabras</option><option value="7">7 palabras (una cláusula)</option><option value="0">Frase completa</option></select></label><br><label>Tipo de ejercicio: <select id="md"><option value="chunk">Trozo donde está el fenómeno (recomendado)</option><option value="weak">Solo palabras cortas que se reducen</option><option value="key">Solo palabras fuertes (más fácil)</option></select></label><br><label><input type="checkbox" id="fr" ${D.free?'checked':''}> Escribir sin huecos (más difícil)</label><details><summary>Cómo funciona</summary><p class="soft">Sin modo examen puedes escuchar cada frase hasta 5 veces. El texto aparece al final, y ahí puedes volver a escuchar con el texto. Puedes parar cuando quieras con «Terminar ahora» y ver tu resumen. Los fallos vuelven a salir a 1, 3, 7 y 30 días.</p></details></div>`;
  wireRuta();if(cur)$('#cont').onclick=resume;$('#s5').onclick=()=>start(5);$('#s30').onclick=()=>start(25);$('#s60').onclick=()=>start(50);
  if(all)$('#rep').onclick=()=>start(10,{errsOnly:1});$('#ex').onchange=e=>{D.exam=e.target.checked;save()};$('#fr').onchange=e=>{D.free=e.target.checked;save()};$('#wn').value=String(D.win==null?3:D.win);$('#wn').onchange=e=>{D.win=+e.target.value;save()};$('#md').value=D.mode||'chunk';$('#md').onchange=e=>{D.mode=e.target.value;save()};
 }
@@ -409,12 +419,86 @@ const FASES=[
  {n:'Fase 3 · Asimilación, t suave, glotalización, coalescencia y números',em:'🌳',lv:[3],audio:'Habla espontánea: entrevistas y vlogs.',hueco:'Huecos de 5 a 7 palabras.'},
  {n:'Fase 4 · Audio real sin ayuda',em:'🚀',lv:[],audio:'Películas, series y canciones.',hueco:'Frase completa.'}];
 const faseStat=f=>{let h=0,t=0,n=0;Object.keys(C).filter(k=>k!=='none'&&f.lv.includes(C[k].lv)).forEach(k=>(D.r[k]||[]).forEach(x=>{h+=x[0];t+=x[1];n++}));return {n,acc:t?Math.floor(100*h/t):0,ok:n>=15&&t>0&&h/t>=.75}};
-function ruta(){const st=FASES.map(faseStat);let cur=FASES.findIndex((f,i)=>f.lv.length&&!st[i].ok);if(cur<0)cur=3;
- return `<div class="card"><h2>🗺️ Tu ruta de aprendizaje</h2><p class="soft">Va en el orden de tus libros (Field, Roach): primero lo que más pesa en la comprensión. Los criterios para avanzar son provisionales y míos: 15 frases nuevas con 75%.</p>`+FASES.map((f,i)=>{const s=st[i],ic=i<cur?'✅':i===cur?'👉':'🔒';return `<div class="step"><span class="ic">${ic}</span><div><b>${f.em} ${f.n}</b>${i===cur?' <span class="chip" style="background:var(--main)">Estás aquí</span>':''}<br><span class="soft">${f.audio} ${f.hueco}${f.lv.length?' Llevas '+s.n+' de 15 frases ('+s.acc+'%).':''}</span></div></div>`}).join('')+`<div class="row"><button class="go" id="rgo">🎧 Practicar 5 minutos</button><button id="rau">➕ Agregar un audio</button><button id="rgu">📖 Ver la guía</button></div></div>`}
-const wireRuta=()=>{if($('#rgo'))$('#rgo').onclick=()=>start(5);if($('#rau'))$('#rau').onclick=()=>go('audios');if($('#rgu'))$('#rgu').onclick=()=>go('guia')};
 const CZ=['No reconocí los sonidos','Corté mal las palabras','Sonó distinto del inglés estándar (canto o rapidez)','La confundí con otra palabra parecida','No oí palabras cortas o terminaciones','No conocía la palabra'];
 const CZA=['Haz micro-dictados de 5 a 10 minutos con el mismo fenómeno.','Marca las sílabas fuertes y busca dónde empieza cada palabra.','Escucha otras voces y ritmos antes de volver a este audio.','Practica pares mínimos con respuesta inmediata (por ejemplo, Ship or Sheep).','Haz dictados de palabras cortas y terminaciones (-ed, -s).','La palabra quedó en tu lista de vocabulario (en Progreso).'];
 const causasCard=()=>{const z=Object.entries(D.cz||{}).sort((a,b)=>b[1]-a[1]);return z.length?'<div class="card"><h2>🔎 Por qué fallas (tu autodiagnóstico)</h2>'+z.map(([i,n])=>`<p><b>${CZ[i]}</b>: ${n} ${n>1?'veces':'vez'}<br><span class="soft">${CZA[i]}</span></p>`).join('')+'<small class="soft">Es el diagnóstico de Field: tú clasificas la causa después de ver el texto.</small></div>':''};
+
+const WF={of:'/əv/',to:'/tə/',for:'/fə/',and:'/ən/ o /n/',the:'/ðə/',a:'/ə/',an:'/ən/',at:'/ət/',from:'/frəm/',that:'/ðət/',but:'/bət/',than:'/ðən/',as:'/əz/',can:'/kən/',was:'/wəz/',were:'/wə/',have:'/əv/',has:'/əz/',had:'/əd/',her:'/ər/',him:'/ɪm/',his:'/ɪz/',them:'/əm/',you:'/jə/',your:'/jə/',are:'/ə/',do:'/də/',does:'/dəz/',should:'/ʃəd/',would:'/wəd/',will:'/wəl/',must:'/məs/',some:'/səm/',is:'/z/',am:'/əm/'};
+const sw=w=>w.replace(/^[^\w'’]+|[^\w'’]+$/g,'');
+const PAIRS={'he is|his':'he\'s (/hiːz, hɪz/) y his (/hɪz/) suenan casi igual. Pista gramatical: he\'s va antes de un adjetivo o participio (he\'s tall, he\'s gone); his va antes de un sustantivo (his car).','it is|its':'it\'s e its suenan igual. it\'s = it is / it has; its es posesivo y va antes de un sustantivo.','a|are':'a (/ə/) y are (/ə/) son casi iguales en habla rápida. Pista: are va con un sujeto plural (they are), a va antes de un sustantivo.','are|a':'a (/ə/) y are (/ə/) son casi iguales en habla rápida. Pista: are va con un sujeto plural, a va antes de un sustantivo.','of|have':'of y have se reducen a /əv/. Pista: of va antes de un sustantivo (cup of tea); have va antes de un participio (should have gone).','have|of':'of y have se reducen a /əv/. Pista: have va antes de un participio; of va antes de un sustantivo.','an|and':'an (/ən/) y and (/ən/) suenan igual. Pista: an va antes de un sustantivo que empieza con vocal.','and|an':'an (/ən/) y and (/ən/) suenan igual. Pista: and une dos cosas.','as|has':'as y has se reducen a /əz/. Pista: has va con un participio (has gone).','has|as':'as y has se reducen a /əz/. Pista: has va con un participio.','you|your':'you y your se reducen a /jə/. Pista: your va antes de un sustantivo.','your|you':'you y your se reducen a /jə/. Pista: your va antes de un sustantivo.','they are|their':'they\'re, their y there suenan casi igual. Pista: their va antes de un sustantivo.','they are|there':'they\'re y there suenan casi igual. Pista: they\'re = they are.'};
+function dxOf(gap,nw,W,map){
+ const T=gap.T.map(i=>nw[map[i]]),U=gap.U,ws=[...new Set(gap.T.map(i=>W.findIndex(o=>map[i]>=o.s&&map[i]<o.s+o.k)))].filter(x=>x>=0).map(x=>sw(W[x].w)),w=ws.join(' '),u=U.join(' '),TJ=T.join(''),UJ=U.join(''),ap=ws.some(x=>/['’]/.test(x));
+ const R=(type,msg)=>({type,w,u,msg});
+ if(!U.length){
+  if(T.every(x=>x==='not'||x==='no'))return R('neg',`No oíste la negación («${w}»). La t de n't casi no se oye: didn't suena /dɪdn/.`);
+  if(ap)return R('con',`No oíste la contracción «${w}». Las contracciones son cortas y átonas (is o has, would o had). Mira la sección 2 de la Guía.`);
+  if(T.every(x=>FW.has(x)))return R('fw',`No oíste «${w}»: es una palabra funcional y casi siempre suena débil${WF[T[0]]?' ('+WF[T[0]]+')':''}.`);
+  return R('omi',`No captaste «${w}». Es una palabra de contenido: escúchala otra vez con la letra y fíjate en su sílaba fuerte.`);
+ }
+ if(TJ===UJ||(U.length>1&&T.length===1&&UJ===TJ))return R('seg',`Juntaste o separaste mal las palabras: era «${w}» y escribiste «${u}». Es un error de segmentación: en el habla continua no hay pausas entre palabras.`);
+ const K=T.join(' ')+'|'+u;
+ if(PAIRS[K])return R('conf',`Escribiste «${u}» y era «${w}». ${PAIRS[K]}`);
+ if(T.length===1&&U.length===1){const t=T[0],x=U[0];
+  if(t.endsWith('ed')&&(x===t.slice(0,-2)||x===t.slice(0,-1)))return R('end',`Te faltó la terminación -ed de «${t}». Suena /t/, /d/ o /ɪd/, y entre consonantes casi desaparece (walked past ≈ walk past).`);
+  if(t.endsWith('s')&&x===t.slice(0,-1))return R('end',`Te faltó la -s final de «${t}» (suena /s/, /z/ o /ɪz/).`)}
+ if(UJ&&TJ&&lev(TJ,UJ)<=2&&Math.abs(TJ.length-UJ.length)<=2)return R('sim',`Confundiste «${u}» con «${w}»: suenan parecido. Fíjate en el sonido que cambia (vocal o consonante).`);
+ return R('otro',`Escribiste «${u}» y era «${w}». Escúchalo otra vez con la letra.`);
+}
+const DXL={fw:'Palabras cortas que se reducen',con:'Contracciones',seg:'Cortar o unir mal las palabras',end:'Terminaciones -ed y -s',neg:'Negaciones (n\'t)',sim:'Palabras que suenan parecido',conf:'Confusiones conocidas (his / he\'s…)',omi:'Palabras que no captaste',otro:'Otros'};
+const DXA={fw:'Haz el ejercicio «solo palabras cortas» (Inicio) y repasa la sección 1 de la Guía.',con:'Practica contracciones (Guía, sección 2) con frases de YouGlish.',seg:'Usa «solo palabras fuertes» para ubicar dónde empieza cada palabra.',end:'Repasa -ed y -s (Guía, sección 10) y haz dictados cortos.',neg:'Practica can / can\'t y las formas con n\'t en YouGlish.',sim:'Haz pares mínimos con respuesta inmediata (por ejemplo, Ship or Sheep).',conf:'Escucha las dos palabras en frases reales y fíjate en la gramática que las separa.',omi:'Escucha con la letra y marca qué palabras de contenido se te escapan.',otro:'Escucha con la letra y repite el ejercicio mañana.'};
+const ELH={fw:'la vocal débil /ə/',con:'el sonido final de la contracción (/z/, /d/, /l/)',seg:'unir las palabras sin pausa',end:'las terminaciones /t/, /d/, /ɪd/ y /s/, /z/, /ɪz/',neg:'la negación n\'t',sim:'la vocal o consonante que cambia',conf:'la diferencia entre las dos palabras',omi:'el acento de la palabra',otro:'la palabra completa'};
+const dxCard=()=>{const z=Object.entries(D.dx||{}).sort((a,b)=>b[1]-a[1]);return z.length?'<div class="card"><h2>🔎 Tus errores más comunes</h2><p class="soft">Salen de comparar lo que escribiste con lo que se dijo, palabra por palabra.</p>'+z.map(([k,n])=>`<p><b>${DXL[k]}</b>: ${n} ${n>1?'veces':'vez'}<br><span class="soft">${DXA[k]}</span></p>`).join('')+'</div>':''};
+const exCard=()=>{const L=(D.ex||[]).slice(-5).reverse();return L.length?'<div class="card"><h2>📝 Tus simulacros</h2>'+L.map(x=>`<p>${new Date(x.t).toLocaleDateString()}: palabras <b>${x.a[0]}/${x.a[1]}</b>${x.b[1]?' · verdadero o falso <b>'+x.b[0]+'/'+x.b[1]+'</b>':''}</p>`).join('')+'</div>':''};
+let INFO={n:0,nuevas:0};
+const pctRuta=st=>Math.round(100*st.slice(0,3).reduce((s,x)=>s+(Math.min(1,x.n/15)*.5+Math.min(1,x.acc/75)*.5),0)/3);
+const racha=()=>{const ds=new Set(D.days||[]);let d=new Date().setHours(0,0,0,0),n=0;if(!ds.has(d))d-=864e5;while(ds.has(d)){n++;d-=864e5}return n};
+const trend=()=>{const L=D.log||[];if(L.length<10)return 'Con 10 frases nuevas te muestro tu tendencia.';const f=a=>Math.round(100*a.reduce((s,x)=>s+x[1],0)/a.reduce((s,x)=>s+x[2],0)),last=L.slice(-10),prev=L.slice(-20,-10);if(!prev.length)return 'Tus últimas 10 frases: '+f(last)+'% de acierto.';const d=f(last)-f(prev);return d>=5?'📈 Subiste '+d+' puntos frente a tus 10 frases anteriores.':d<=-5?'📉 Bajaste '+(-d)+' puntos frente a las anteriores; es normal cuando sube la dificultad.':'➡️ Vas estable ('+f(last)+'%).'};
+const ys=q=>'https://www.youtube.com/results?search_query='+encodeURIComponent(q),gs=q=>'https://www.google.com/search?q='+encodeURIComponent(q);
+const SUG=[
+ {why:'Una sola voz, habla preparada y ritmo cómodo. Tus libros (Field) piden subir una variable a la vez; busca fragmentos de 20 a 30 segundos.',mp3:'YouTube no permite descargar el audio. VOA Learning English suele ofrecer el audio de cada nota (busca el botón de descarga; no lo verifiqué). Si solo hay video, necesitas tu propia copia del audio.',items:[{n:'TED-Ed',d:'Animaciones con un solo narrador y guion.',l:[['Buscar en YouTube',ys('TED-Ed')]]},{n:'VOA Learning English',d:'Noticias leídas despacio por un locutor. Sirve para empezar, aunque con menos habla conectada.',l:[['Buscar',gs('VOA Learning English')]]},{n:'Rachel\'s English',d:'Una profesora explicando con habla clara y natural.',l:[['Buscar en YouTube',ys('Rachel\'s English')]]}]},
+ {why:'Conversación natural de una o dos voces, todavía semi-preparada.',mp3:'En BBC Learning English, cada episodio tiene su propia página con el audio para descargar. YouTube no permite descargar.',items:[{n:'BBC 6 Minute English',d:'Dos presentadores, unos 6 minutos, gratis. Ojo: su transcripción no es palabra por palabra, así que no la pegues: deja que el programa transcriba el audio.',l:[['Buscar episodios',gs('BBC Learning English 6 Minute English')]]},{n:'The English We Speak (BBC)',d:'Episodios cortos con dos voces y expresiones reales.',l:[['Buscar',gs('BBC The English We Speak')]]},{n:'Easy English',d:'Entrevistas en la calle con subtítulos.',l:[['Buscar en YouTube',ys('Easy English street interviews')]]}]},
+ {why:'Habla espontánea: titubeos, falsos inicios y reducciones reales (Field).',mp3:'Los podcasts de la BBC se pueden descargar desde su sitio o app. YouTube no permite descargar: necesitas tu propia copia del audio.',items:[{n:'Entrevistas largas (Vogue 73 Questions, Hot Ones)',d:'Hablantes naturales y rápidos.',l:[['Vogue 73 Questions',ys('Vogue 73 Questions')],['Hot Ones',ys('Hot Ones')]]},{n:'BBC Radio 4 y World Service',d:'Tus libros los recomiendan como fuente gratis de habla real sin guion.',l:[['Buscar',gs('BBC World Service podcasts')]]}]},
+ {why:'Audio real sin ayuda: películas, series y canciones.',mp3:'Usa archivos que ya tengas.',items:[{n:'Tus películas y series favoritas',d:'Con huecos de frase completa. Las canciones tienen ritmo estirado: espera ver menos de 90 a 95%.',l:[]}]}];
+const sugCard=cur=>{const s=SUG[cur];return `<div class="card"><h2>🎧 Audios que te convienen ahora (fase ${cur+1})</h2><p class="soft">${s.why}</p>`+s.items.map(x=>`<p><b>${x.n}</b><br><span class="soft">${x.d}</span><br>`+x.l.map(([t,u])=>`<a class="b" target="_blank" rel="noopener" href="${u}">${t}</a>`).join(' ')+`</p>`).join('')+`<p class="soft"><b>Cómo conseguir el MP3:</b> ${s.mp3}</p>${cur<3?'<p class="soft">Si no encuentras uno, usa cualquiera con las mismas características: <b>'+(cur===0?'una voz, habla preparada':cur===1?'una o dos voces, conversación':'habla espontánea')+'</b>.</p>':''}</div>`};
+function ruta(){const st=FASES.map(faseStat);let cur=FASES.findIndex((f,i)=>f.lv.length&&!st[i].ok);if(cur<0)cur=3;const p=cur>=3?100:pctRuta(st);
+ const nn=Object.values(D.r).flat().length,w=Object.keys(C).filter(k=>k!=='none'&&pct(k)!=null).sort((a,b)=>pct(a)-pct(b))[0];
+ let next;if(!INFO.n)next='Agrega tu primer audio (abajo te sugiero cuáles).';else if(INFO.nuevas<5)next='Se te acabaron las frases nuevas: agrega otro audio de la fase '+(cur+1)+' (abajo te sugiero cuáles).';else if(cur>=3)next='Pasa a audio real sin ayuda: elige «Frase completa» en Inicio.';else if(st[cur].n<15)next='Haz una sesión corta: te faltan '+(15-st[cur].n)+' frases nuevas para cerrar la fase '+(cur+1)+'.';else next='Ya tienes frases de sobra; sube tu acierto'+(w?' (lo más flojo: '+C[w].n+', '+pct(w)+'%)':'')+'. Meta provisional: 75%.';
+ const rc=racha();
+ return `<div class="card"><h2>📍 Dónde estás</h2><div class="bar"><div style="width:${p}%"></div></div><p><b>${p}% de la ruta</b> · Fase ${cur+1} de 4.${nn?'':' Todavía no empiezas: el primer paso es corto.'}</p><p>📚 Frases nuevas disponibles: <b>${INFO.nuevas}</b>${INFO.n&&INFO.nuevas<10?' · ⚠️ pocas: si se repiten, las contestarás de memoria':''}<br>🔥 Racha: <b>${rc}</b> día${rc===1?'':'s'} · ✍️ Frases nuevas hechas: <b>${nn}</b><br>${trend()}</p><p>👉 <b>Lo siguiente:</b> ${next}</p><div class="row"><button class="go" id="rgo">🎧 Practicar 5 minutos</button><button id="rau">➕ Agregar un audio</button><button id="rsm">📝 Simulacro de mi escuela</button><button id="rgu">📖 Guía</button></div></div>`+sugCard(cur)+`<div class="card"><h2>🗺️ Tu ruta</h2><p class="soft">Va en el orden de tus libros (Field, Roach): primero lo que más pesa en la comprensión. Para avanzar pido 15 frases nuevas con 75%; son criterios provisionales míos.</p>`+FASES.map((f,i)=>{const s=st[i],ic=i<cur?'✅':i===cur?'👉':'🔒';return `<div class="step"><span class="ic">${ic}</span><div><b>${f.em} ${f.n}</b>${i===cur?' <span class="chip" style="background:var(--main)">Estás aquí</span>':''}<br><span class="soft">${f.audio} ${f.hueco}${f.lv.length?' Llevas '+s.n+' de 15 frases ('+s.acc+'%).':''}</span></div></div>`}).join('')+`</div>`}
+const wireRuta=()=>{if($('#rgo'))$('#rgo').onclick=()=>start(5);if($('#rau'))$('#rau').onclick=()=>go('audios');if($('#rgu'))$('#rgu').onclick=()=>go('guia');if($('#rsm'))$('#rsm').onclick=simSetup};
+async function simSetup(){
+ stop();let all=[];try{all=await tx('readonly',s=>s.getAll())}catch(e){}
+ if(!all.length){app.innerHTML='<div class="card"><p>Primero agrega un audio en «Mis audios».</p></div>';return}
+ app.innerHTML=`<div class="card"><h2>📝 Simulacro como mi escuela</h2><p class="soft">Dos secciones a la vez: completar palabras (de 1 a 3 palabras) y verdadero o falso. El audio se escucha 2 veces y dura entre 1.5 y 3 minutos. En este simulacro sí cuentan las mayúsculas y minúsculas.</p><p><b>1. Pega las afirmaciones de verdadero o falso</b> <span class="soft">(opcional)</span></p><p class="soft">Una por línea y al final (V) o (F). Yo no puedo crear las de razonamiento sin una IA: cópialas de un examen anterior o pídele a una IA gratis que las cree con la transcripción. Sin ellas, hago solo la sección de palabras.</p><textarea id="tf" rows="6" placeholder="The speaker says he arrived late. (F)"></textarea><p><b>2. Elige el audio</b></p><div id="sl"></div></div>`;
+ all.forEach(it=>{const b=document.createElement('button');b.className='opt go';b.textContent=it.name;b.onclick=()=>simRun(it,$('#tf').value);$('#sl').append(b)});
+}
+function simRun(it,tfText){
+ const segs=it.segs,tot=segs.length?segs[segs.length-1].b:0,pool=segs.filter(s=>s.a>=(tot>60?15:0));
+ if(pool.length<4){app.innerHTML='<div class="card"><p>Este audio es muy corto para un simulacro.</p></div>';return}
+ const ok=pool.map((s,i)=>i).filter(i=>pool[pool.length-1].b-pool[i].a>=90),st=ok.length?ok[Math.random()*ok.length|0]:0;let en=st;while(en<pool.length-1&&pool[en].b-pool[st].a<120)en++;
+ const P=pool.slice(st,en+1),a0=P[0].a,b0=P[P.length-1].b,toks=P.map(s=>s.t).join(' ').split(/\s+/).filter(Boolean);
+ const cand=toks.map((w,i)=>i).filter(i=>i>2&&sw(toks[i]).length>=4&&!FW.has(sw(toks[i]).toLowerCase())),want=Math.min(8,Math.floor(cand.length/2)),used=new Set(),blanks=[];
+ for(let k=0;k<want;k++){const i=cand[Math.floor((k+.5)*cand.length/want)];if(used.has(i))continue;const L=1+(Math.random()*3|0),ix=[i];while(ix.length<L&&cand.includes(ix[ix.length-1]+1)&&!used.has(ix[ix.length-1]+1))ix.push(ix[ix.length-1]+1);if(ix.some(x=>used.has(x)))continue;ix.forEach(x=>used.add(x));blanks.push(ix)}
+ const first=new Map(blanks.map((b,n)=>[b[0],n])),skip=new Set(blanks.flatMap(b=>b.slice(1)));
+ const cl=s=>s.replace(/[’‘]/g,"'").replace(/[^\w' ]+/g,' ').replace(/\s+/g,' ').trim();
+ const para=toks.map((w,i)=>skip.has(i)?'':first.has(i)?`<span class="bn">(${first.get(i)+1})</span> <input type="text" class="ex" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"> `:esc0(w)+' ').join('');
+ const exp=blanks.map(b=>cl(b.map(x=>toks[x]).join(' ')));
+ const tf=(tfText||'').split(/\n/).map(l=>l.trim()).filter(Boolean).map(l=>{const m=l.match(/\((V|F|T)\)\s*$/i);return m?{q:l.replace(/\s*\((V|F|T)\)\s*$/i,''),a:/^(V|T)$/i.test(m[1])}:null}).filter(Boolean);
+ const a=new Audio(URL.createObjectURL(it.blob));let left=2,intr=2,playing=false,paused=false,done=false;
+ app.innerHTML=`<div class="card"><h2>📝 Simulacro</h2><p class="soft">Escuchas el audio completo 2 veces. Completa de 1 a 3 palabras en cada hueco${tf.length?' y contesta verdadero o falso':''}. Mayúsculas y minúsculas cuentan.</p><div class="row mid"><button class="go play" id="sp" aria-label="Escuchar">▶</button><small id="sl2"></small><button id="si"></button></div></div><div class="card"><h3>Sección A · Completa las palabras</h3><p class="para">${para}</p></div>${tf.length?`<div class="card"><h3>Sección B · Verdadero o falso</h3>${tf.map((x,i)=>`<p>${i+1}. ${esc0(x.q)}<br><label><input type="radio" name="tf${i}" value="1"> Verdadero</label> &nbsp; <label><input type="radio" name="tf${i}" value="0"> Falso</label></p>`).join('')}</div>`:''}<div class="row"><button class="go" id="sg">Entregar</button></div><div id="sr"></div>`;
+ const e=audioEngine(a,{a:a0,b:b0},()=>{playing=false;paint()});
+ const paint=()=>{$('#sl2').textContent=done?'Puedes repetir el audio':paused?'Reanudar no gasta escucha':'Escuchas: '+'●'.repeat(left)+'○'.repeat(2-left);$('#sp').disabled=playing||(!done&&!left&&!paused);$('#si').textContent=`Me interrumpieron (${intr})`;$('#si').disabled=done||!playing||!intr};
+ const cut=()=>{e.pause();playing=false;paused=true;paint()};
+ stop=()=>{e.pause();document.onvisibilitychange=null};document.onvisibilitychange=()=>{if(document.hidden&&playing&&!done)cut()};
+ $('#sp').onclick=async()=>{const was=paused;playing=true;paused=false;paint();const okp=was?await e.resume():await e.play();if(okp){if(!was&&!done)left--;paint()}else{playing=false;paused=was;paint();$('#sl2').textContent='No se pudo reproducir. No se gastó tu escucha: toca ▶ otra vez.'}};
+ $('#si').onclick=()=>{intr--;cut()};
+ $('#sg').onclick=()=>{if(done)return;done=true;e.pause();playing=false;paint();$('#sg').disabled=true;
+  const ins=[...document.querySelectorAll('input.ex')];let ra=0;const resA=ins.map((x,n)=>{const y=cl(x.value)===exp[n];if(y)ra++;x.disabled=true;return `<p>${y?'✅':'❌'} (${n+1}) escribiste «${esc0(x.value)}» · correcto: <b>${esc0(exp[n])}</b></p>`}).join('');
+  let rb=0;const resB=tf.map((x,i)=>{const s=document.querySelector(`input[name=tf${i}]:checked`),y=s&&(s.value==='1')===x.a;if(y)rb++;return `<p>${y?'✅':'❌'} ${i+1}. ${x.a?'Verdadero':'Falso'}${s?'':' (sin contestar)'}</p>`}).join('');
+  (D.ex=D.ex||[]).push({t:Date.now(),a:[ra,ins.length],b:[rb,tf.length]});save();
+  $('#sr').innerHTML=`<div class="card"><h2>Resultado</h2><div class="score">${ra+rb} de ${ins.length+tf.length}</div><p>Palabras: <b>${ra}/${ins.length}</b>${tf.length?' · Verdadero o falso: <b>'+rb+'/'+tf.length+'</b>':''}</p>${resA}${resB}<small class="soft">Las mayúsculas salen de la transcripción, que puede no ser perfecta. Si una respuesta correcta te marca mal por eso, avísame.</small></div>`};
+ paint();
+}
 
 const tabs={hoy,audios,avance,guia,lista};
 function go(t){$('main').classList.remove('wide');stop();stop=()=>{};document.onvisibilitychange=null;document.querySelectorAll('nav button').forEach(b=>b.toggleAttribute('aria-current',b.dataset.t===t));tabs[t]()}
